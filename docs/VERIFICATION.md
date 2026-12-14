@@ -47,3 +47,15 @@ Review at 320, 375, 390, 430, 768, 1024 and 1440 pixels. Check the hero crop, me
 Walk through search → collection filter → variable product → choose option → wishlist → add → bag quantity → coupon → checkout decline → retry success → confirmation → preview account order history. Also inspect empty wishlist/bag, no results, out of stock, unknown tracking ID, form validation and reset message.
 
 This code delivery is complete within the revised **repository preview** scope, with the above limitations recorded. It is not a production or staging WooCommerce completion claim.
+
+
+## Client document update, 14 December 2026
+
+- Implemented on `design/gifts-in-silver-cards`, preserving that branch’s redesigned gifting cards.
+- Verified 26 DOM integration groups, including universal categories/gender filtering, unisex brooches, removal of duplicate category chips, source-ranked sorting, stock choices, SKU-free source product details, dynamic size actions, simple-product quick add, swatches, coupons and gift requests.
+- Refreshed descriptions and date/popularity ordering from the public JOHE Store API for 302 existing product IDs. Kept prices and stock untouched. Products absent from the feed retain their earlier descriptions and appear after source-ranked products.
+- Added compact-header behaviour, tighter section spacing, balanced metadata typography and the requested copy.
+- Added the packaging section’s supplied text. An approved packaging photograph is still needed. `PACKAGING_IMAGE` remains empty until that asset is supplied, avoiding a fabricated photograph or an empty visual box.
+- Delivery PIN checks validate format and show an indicative 6–7 business-day window from the published dispatch/transit policy. Courier serviceability, same-day Jaipur eligibility, holidays/cutoffs and live delivery promises require the shipping integration.
+- Gift-message and packaging controls are functional preview state. Actual order metadata/fulfilment must be connected in WooCommerce. Gift-message text stays in memory and is omitted from browser-persisted preview orders.
+- Syntax checks and DOM tests pass. Browser layout verification could not run in this execution environment because Chromium’s required local socket was denied. Desktop/mobile visual approval remains open.
