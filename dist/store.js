@@ -162,7 +162,7 @@ const GIFT_EDITS = [
 function giftingSection() {
   return `<section class="section bound gifting-section" aria-labelledby="gifting-title">
     <div class="section-head"><div><p class="eyebrow">Gifts in silver</p><h2 id="gifting-title">Something to treasure.</h2></div></div>
-    <div class="gift-grid">${GIFT_EDITS.map((edit) => `<a class="gift-card${edit.key === "luxury" ? " gift-card-lux" : ""}" href="/shop/?gift=${edit.key}"><h3>${edit.key === "luxury" ? "Lux" : edit.title}</h3></a>`).join("")}</div>
+    <div class="gift-grid">${GIFT_EDITS.map((edit) => `<a class="gift-card${edit.key === "luxury" ? " gift-card-lux" : ""}" href="/shop/?gift=${edit.key}"><h3>${edit.key === "luxury" ? "Luxe Edit" : edit.title}</h3><p>${({"under-2000":"Little luxuries","under-4000":"Meaningful gifts","luxury":"Extraordinary pieces"})[edit.key]}</p><svg class="gift-arrow" aria-hidden="true" viewBox="0 0 40 24" fill="none"><path d="M2 12h35M27 2l10 10-10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`).join("")}</div>
   </section>`;
 }
 let stopCategorySlider;
