@@ -142,7 +142,7 @@ function footer() {
     `<div class="bound footer-grid"><div class="footer-about"><a href="/" class="wordmark">SEREVA<span>925 STERLING SILVER</span></a></div><div class="footer-links"><h2>Information</h2><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-returns/">Refund Policy</a><a href="/term-and-conditions/">Terms & Conditions</a></div><div class="footer-links"><h2>About Us</h2><a href="/about-us/">Our Story</a><a href="/jewellery-care/">Jewellery Care</a><a href="/contact/">Contact Us</a></div><div class="footer-links"><h2>Your Sereva</h2><a href="/my-account/">My Account</a><a href="/order-tracking/">Track Your Order</a><a href="/wishlist/">Wishlist</a><a href="/faq/">FAQs</a><a href="/blog/">The Sereva Journal</a><a href="/compare/">Compare Pieces</a></div></div><div class="bound footer-bottom"><span>© ${new Date().getFullYear()} Sereva. All rights reserved.<br>Storefront design preview · Catalog snapshot, 17 November 2026</span><a href="/shop/">Crafted in silver. Chosen by you.</a><span>INDIA / INR ₹</span></div>`;
 }
 function productCard(p) {
-  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}<button class="quick-view" data-quick="${p.id}">A closer look</button></div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a><p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
+  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a><p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
     p.attributes.some((a) => a.variation)
       ? `<p class="product-options">${p.attributes
           .filter((a) => a.variation)
@@ -905,7 +905,6 @@ function openDrawer(kind, payload) {
     search: "Find your silver.",
     menu: "Explore Sereva",
     size: "Size Guide",
-    quick: "A closer look.",
     filters: "Find your favourites",
   };
   $("#drawer-title").textContent = titles[kind] || "Sereva";
@@ -927,10 +926,6 @@ function openDrawer(kind, payload) {
   }
   if (kind === "size")
     d.innerHTML = `<div class="prose"><p class="lead">Find your comfortable fit.</p><p>Product options use the original catalog’s size labels. Measure an existing ring that fits the intended finger, and compare its inner diameter with the merchant’s official chart.</p><h3>Before you choose</h3><ul><li>Measure at the end of the day, when your hands are at their usual temperature.</li><li>A ring should pass comfortably over the knuckle without slipping off.</li><li>Wider bands can feel tighter. Ask for advice if you are between sizes.</li></ul><p class="preview-note">Size labels follow the product catalog. For a conversion chart or a precise fit, please ask the store team.</p><a href="/contact/" class="text-link">Ask about sizing ${icon("arrow")}</a></div>`;
-  if (kind === "quick") {
-    const p = getProduct(payload);
-    d.innerHTML = `<div class="quickview">${image(p, 'class="quickview-image"')}<p class="eyebrow">${esc(categoryName(p))}</p><h3>${esc(p.name)}</h3><p class="detail-price">${money(p.price)}</p><p class="description">${esc(p.description.split("•")[0])}</p><a href="${p.path}" class="button full">${p.type === "variable" ? "Choose options" : "Explore this piece"} ${icon("arrow")}</a><button data-wish="${p.id}" class="text-link" aria-pressed="${state.wishlist.includes(p.id)}">${icon("heart")}Save to wishlist</button></div>`;
-  }
   if (kind === "filters") d.innerHTML = filtersMarkup("mobile-");
   if (!drawer.open) drawer.showModal();
   if (kind === "search") $("#search-input").focus();
@@ -1056,8 +1051,6 @@ document.addEventListener("click", (e) => {
     $("#mega-menu").hidden = expanded;
   }
   if (target.hasAttribute("data-wish")) toggleWish(target.dataset.wish);
-  if (target.hasAttribute("data-quick"))
-    openDrawer("quick", target.dataset.quick);
   if (target.hasAttribute("data-gallery")) {
     $("#main-product-image").src = target.dataset.gallery;
     $$(".gallery-thumbs button").forEach((b) =>
