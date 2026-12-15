@@ -80,6 +80,7 @@ const state = {
   qty: 1,
   account: null,
   address: null,
+  gift: { message: "", packaging: false },
   filter: {},
   limit: 24,
   sidebar: true,
@@ -100,17 +101,66 @@ function image(p, attrs = "") {
   const loading = attrs.includes('fetchpriority="high"') ? "eager" : "lazy";
   return `<img src="${p.image}" alt="${esc(p.name)}" width="720" height="810" loading="${loading}" onerror="this.onerror=null;this.src='/assets/photo-pending.svg'" ${attrs}>`;
 }
+const SHOP_CATEGORIES = [
+  { key: "rings", name: "Rings", slugs: ["rings-men", "rings-women"] },
+  { key: "earrings", name: "Earrings", slugs: ["earrings-women"] },
+  { key: "bracelets", name: "Bracelets & Kadas", slugs: ["bracelets-men", "bracelets-kadas-women"] },
+  { key: "pendants", name: "Pendants & Sets", slugs: ["pendants-pendants-sets-women"] },
+  { key: "chains", name: "Chains", slugs: ["chain-men", "chains-women"] },
+  { key: "brooches", name: "Brooches", slugs: ["brooches-men"] },
+];
+function belongsToCategory(p, category) {
+  if (category.slugs.some((slug) => p.categories.includes(slug))) return true;
+  if (SHOP_CATEGORIES.some((item) => item.slugs.some((slug) => p.categories.includes(slug)))) return false;
+  const text = `${p.name} ${p.tags.join(" ")}`;
+  const inferred = [
+    ["pendants", /\bpendants?\b/i],
+    ["earrings", /\b(?:earrings?|studs?)\b/i],
+    ["rings", /\brings?\b/i],
+    ["bracelets", /\b(?:bracelets?|bangles?|kadas?)\b/i],
+    ["chains", /\bchains?\b/i],
+    ["brooches", /\b(?:brooch(?:es)?|cufflinks?)\b/i],
+  ].find(([, pattern]) => pattern.test(text));
+  return category.key === inferred?.[0];
+}
+function productGenders(p) {
+  return p.categories.includes("brooches-men") ? ["men", "women", "unisex"] : p.categories.filter((slug) => ["men", "women"].includes(slug));
+}
 function categoryName(p) {
-  const c = p.categories.find(
-    (s) =>
-      s !== "men" &&
-      s !== "women" &&
-      s !== "diwali-edit" &&
-      s !== "new-arrivals",
+  return SHOP_CATEGORIES.find((category) => belongsToCategory(p, category))?.name || "925 Sterling Silver";
+}
+function purchasePrompt(p, form = $("#product-form")) {
+  const unselected = p.attributes.filter((a) => a.variation).filter((a, index) =>
+    !form?.querySelector(`input[name="variant-${index}"]:checked`),
   );
-  return CATEGORIES.find((i) => i.slug === c)?.name || "925 Sterling Silver";
+  const missing = unselected.find((a) => /siz/i.test(a.name)) || unselected[0];
+  if (!missing) return "Add to Bag";
+  if (/siz/i.test(missing.name)) return "Select Your Size";
+  if (/colou?r/i.test(missing.name)) return "Select Your Colour";
+  if (/polish|finish/i.test(missing.name)) return "Select Your Finish";
+  return "Select Your Options";
+}
+const COLOUR_SWATCHES = {
+  "pink": "#e9a8bd", "white": "#fff", "blue": "#4679aa", "gold": "#c7a45e",
+  "silver": "#c8c9cb", "rose gold": "#c59583", "green": "#46775a", "lavender": "#b9a7ca",
+  "black": "#252525", "dark blue": "#243c64", "sky blue": "#91c7e0", "blush pink": "#e9c5c5",
+  "emerald green": "#176c50", "emerald": "#176c50", "orange": "#d88d4c", "navy blue": "#23365b",
+  "mint green": "#a0cdb6", "turquoise": "#4da6ac", "baby pink": "#efd0db", "magenta": "#aa3f7c",
+  "gold+silver": "linear-gradient(90deg,#c7a45e 50%,#c8c9cb 50%)",
+  "rose gold + silver": "linear-gradient(90deg,#c59583 50%,#c8c9cb 50%)",
+  "dual tone": "linear-gradient(90deg,#c7a45e 50%,#c8c9cb 50%)",
+  "tri-tone": "linear-gradient(90deg,#c59583 33%,#c7a45e 33%,#c7a45e 66%,#c8c9cb 66%)",
+  "multicolour": "conic-gradient(#d39fbe,#80afc3,#d8c57a,#d39fbe)",
+  "white mint": "linear-gradient(90deg,#fff 50%,#a0cdb6 50%)",
+  "pink blue": "linear-gradient(90deg,#e9a8bd 50%,#4679aa 50%)",
+};
+function colourSwatches(p) {
+  const colours = [...new Set(p.attributes.filter((a) => /colou?r/i.test(a.name)).flatMap((a) => a.options))];
+  if (colours.length < 2) return "";
+  return `<div class="colour-swatches" aria-label="Available colours">${colours.map((colour) => `<span class="colour-swatch" role="img" aria-label="${esc(colour)}" title="${esc(colour)}" style="--swatch:${COLOUR_SWATCHES[colour.toLowerCase()] || "#b8b4ad"}"></span>`).join("")}</div>`;
 }
 function header() {
+  $("#header").classList.toggle("is-compact", window.scrollY > 60);
   const c = state.bag.reduce((s, l) => s + l.qty, 0);
   $("#header").innerHTML =
     `<div class="masthead bound"><button class="mobile-toggle icon-button" data-open="menu" aria-label="Open navigation">${icon("menu")}</button><button class="header-search" data-open="search">${icon("search")}<span>Find your silver</span></button><a class="wordmark" href="/" aria-label="Sereva home">SEREVA<span>THE FEELING IS YOURS</span></a><div class="header-actions"><button class="icon-button mobile-search" data-open="search" aria-label="Search jewellery">${icon("search")}</button><a class="icon-button account-icon" href="/my-account/" aria-label="My account">${icon("person")}</a><a class="icon-button header-wishlist" href="/wishlist/" aria-label="Wishlist, ${state.wishlist.length} saved pieces">${icon("heart")}${state.wishlist.length ? `<span class="count">${state.wishlist.length}</span>` : ""}</a><button class="icon-button" data-open="bag" aria-label="Shopping bag, ${c} items">${icon("bag")}<span class="count" id="bag-count">${c}</span></button></div></div><nav class="main-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/product-category/diwali-edit/">Diwali Edit</a><div class="mega"><button class="mega-toggle" aria-expanded="false" aria-controls="mega-menu">Store ${icon("down")}</button><div class="mega-menu" id="mega-menu" hidden><div><h3>The silver edit</h3><a href="/product-category/new-arrivals/">New Arrivals</a><a href="/shop/">Shop all products ${icon("arrow")}</a></div><div><h3><a href="/product-category/men/">Men</a></h3>${navChildren("men")}</div><div><h3><a href="/product-category/women/">Women</a></h3>${navChildren("women")}</div></div></div><a href="/about-us/">About Us</a><a href="/contact/">Contact</a></nav>`;
@@ -123,18 +173,19 @@ const MENU = {
     ["Bracelets & Kadas", "bracelets-men"],
   ],
   women: [
-    ["Pendants & Pendant Sets", "pendants-pendants-sets-women"],
+    ["Pendants & Sets", "pendants-pendants-sets-women"],
     ["Rings", "rings-women"],
     ["Earrings", "earrings-women"],
     ["Bracelets & Kadas", "bracelets-kadas-women"],
     ["Chains", "chains-women"],
+    ["Brooches", "brooches-men"],
   ],
 };
 function navChildren(g, mobile = false) {
   let arr = MENU[g];
-  if (mobile && g === "women") arr = [arr[0], arr[3], arr[2], arr[1], arr[4]];
+  if (mobile && g === "women") arr = [arr[0], arr[3], arr[2], arr[1], arr[4], arr[5]];
   return arr
-    .map(([n, s]) => `<a href="/product-category/${g}/${s}/">${n}</a>`)
+    .map(([n, s]) => `<a href="${s === "brooches-men" ? "/shop/?category=brooches" : `/product-category/${g}/${s}/`}">${n}</a>`)
     .join("");
 }
 function footer() {
@@ -142,12 +193,12 @@ function footer() {
     `<div class="bound footer-grid"><div class="footer-about"><a href="/" class="wordmark">SEREVA<span>925 STERLING SILVER</span></a></div><div class="footer-links"><h2>Information</h2><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-returns/">Refund Policy</a><a href="/term-and-conditions/">Terms & Conditions</a></div><div class="footer-links"><h2>About Us</h2><a href="/about-us/">Our Story</a><a href="/jewellery-care/">Jewellery Care</a><a href="/contact/">Contact Us</a></div><div class="footer-links"><h2>Your Sereva</h2><a href="/my-account/">My Account</a><a href="/order-tracking/">Track Your Order</a><a href="/wishlist/">Wishlist</a><a href="/faq/">FAQs</a><a href="/blog/">The Sereva Journal</a></div></div><div class="bound footer-bottom"><span>© ${new Date().getFullYear()} Sereva. All rights reserved.<br>Storefront design preview · Catalog snapshot, 17 November 2026</span><a href="/shop/">Crafted in silver. Chosen by you.</a><span>INDIA / INR ₹</span></div>`;
 }
 function productCard(p) {
-  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a><p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
+  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}${p.type === "simple" && !p.attributes.some((a) => a.variation || (/siz|colou?r/i.test(a.name) && a.options.length > 1)) && p.stock && p.purchasable ? `<button class="quick-add" data-quick-add="${p.id}">Add to Cart ${icon("bag")}</button>` : ""}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a>${colourSwatches(p)}<p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
     p.attributes.some((a) => a.variation)
       ? `<p class="product-options">${p.attributes
           .filter((a) => a.variation)
           .map(
-            (a) => `${a.options.length} ${esc(a.name.toLowerCase())} options`,
+            (a) => `${a.options.length} ${/siz/i.test(a.name) ? (a.options.length === 1 ? "size" : "sizes") : /colou?r/i.test(a.name) ? (a.options.length === 1 ? "colour" : "colours") : (a.options.length === 1 ? "finish" : "finishes")} available`,
           )
           .join(" · ")}</p>`
       : ""
@@ -226,7 +277,7 @@ function home() {
     ["Earrings", "earrings-women", "/assets/edit-earrings.webp"],
     ["Bracelets & Kadas", "bracelets-kadas-women", "bloom-trio-bracelet"],
     [
-      "Pendants & Pendant Sets",
+      "Pendants & Sets",
       "pendants-pendants-sets-women",
       "/assets/edit-pendant.webp",
     ],
@@ -242,11 +293,11 @@ function home() {
   return `<section class="hero"><img class="hero-photo" src="/assets/hero.webp" alt="Editorial portrait of a woman wearing silver jewellery" width="1536" height="864" fetchpriority="high"><div class="hero-content bound"><p class="eyebrow">925 Sterling Silver · The everyday edit</p><h1>A little silver.<br><em>A lot of you.</em></h1><p class="hero-copy">For the moments that become memories.<br>And the everyday that makes you, you.</p><div class="hero-actions"><a href="/product-category/women/" class="button light">Shop Women ${icon("arrow")}</a><a href="/product-category/men/" class="button ghost-light">Shop Men ${icon("arrow")}</a></div></div><div class="hero-foot"><span>THE FEELING IS YOURS</span><span>THOUGHTFULLY CHOSEN. ALWAYS PERSONAL.</span></div></section><div class="benefits"><div>${icon("sparkle")}<span>925 Sterling Silver</span></div><div>${icon("truck")}<span>Free Shipping Across India</span></div><a href="/refund-returns/">${icon("return")}<span>Easy 48-Hour Returns*</span></a></div><section class="section bound"><div class="section-head"><div><p class="eyebrow">Find your everyday signature</p><h2>Shop by Category</h2></div><a href="/shop/" class="text-link">All jewellery ${icon("arrow")}</a></div><div class="category-slider"><div class="category-grid" id="category-carousel" role="region" aria-label="Shop by category" tabindex="0">${cats
     .map(([n, s, img]) => {
       const p = bySlug(img);
-      return `<a class="category-card" href="${CATEGORIES.find((c) => c.slug === s)?.path || "/shop/"}"><div class="photo"><img src="${p ? p.image : img}" alt="${esc(n)}" width="400" height="460" loading="lazy"></div><span class="category-name">${n}${icon("arrow")}</span></a>`;
+      return `<a class="category-card" href="${`/shop/?category=${SHOP_CATEGORIES.find((category) => category.slugs.includes(s))?.key || "rings"}`}"><div class="photo"><img src="${p ? p.image : img}" alt="${esc(n)}" width="400" height="460" loading="lazy"></div><span class="category-name">${n}${icon("arrow")}</span></a>`;
     })
     .join(
       "",
-    )}</div></div></section><p class="quiet-line">Not just something you wear. <span>Something you feel.</span></p><section class="featured"><div class="bound section"><div class="section-head"><div><p class="eyebrow">A few pieces to fall for</p><h2>Everyday, extraordinary.</h2></div><a class="text-link" href="/product-category/new-arrivals/">Discover the new ${icon("arrow")}</a></div><div class="product-grid">${curated(["lustre-band", "astera-pendant-set", "bloom-trio-bracelet", "onyx-line"]).map(productCard).join("")}</div></div></section><section class="section bound"><div class="story-grid"><a class="story-card" href="/product-category/diwali-edit/"><img src="/assets/edit-brooch.webp" alt="Colourful statement brooch from the original editorial imagery" loading="lazy"><div><div><p class="eyebrow">Made for your moments</p><h3>A little more<br>celebration.</h3></div><span class="text-link">The Diwali Edit ${icon("arrow")}</span></div></a><a class="story-card" href="/product-category/men/"><img src="/assets/edit-men.webp" alt="A silver signet ring styled with a notebook" loading="lazy"><div><div><p class="eyebrow">His kind of silver</p><h3>Understated.<br>Unmistakable.</h3></div><span class="text-link">Explore Men ${icon("arrow")}</span></div></a></div></section><section class="editorial"><img src="/assets/edit-pendant.webp" alt="A delicate silver pendant in natural light" loading="lazy" width="900" height="1000"><div class="editorial-copy"><p class="eyebrow">The Sereva philosophy</p><h2>Quiet confidence.<br>In sterling silver.</h2><p>Born from an appreciation for the effortless beauty of silver. Pieces that feel personal, refined, and comfortable enough to become part of your everyday.</p><a href="/about-us/" class="text-link">A little about us ${icon("arrow")}</a></div></section>${giftingSection()}<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">Notes on silver & style</p><h2>The Sereva Journal</h2></div><a class="text-link" href="/blog/">Read the journal ${icon("arrow")}</a></div>${journalCards()}</div></section><div class="brand-promise"><span class="symbol" aria-hidden="true">✧</span><p>For your everyday.<br>For your own kind of extraordinary.</p><span class="eyebrow">Sereva · The feeling is yours</span></div>`;
+    )}</div></div></section><p class="quiet-line">Not just something you wear. <span>Something you feel.</span></p><section class="featured"><div class="bound section"><div class="section-head"><div><h2>The Johé Favourites</h2></div><a class="text-link" href="/product-category/new-arrivals/">Shop New Arrivals ${icon("arrow")}</a></div><div class="product-grid">${curated(["lattice-tennis-bracelet", "astera-pendant-set", "bloom-trio-bracelet", "onyx-line"]).filter((p) => p.price >= 2000 && p.price <= 10000).map(productCard).join("")}</div></div></section><section class="section bound"><div class="story-grid"><a class="story-card" href="/product-category/diwali-edit/"><img src="/assets/edit-brooch.webp" alt="Colourful statement brooch from the original editorial imagery" loading="lazy"><div><div><p class="eyebrow">Made for your moments</p><h3>A little more<br>celebration.</h3></div><span class="text-link">The Diwali Edit ${icon("arrow")}</span></div></a><a class="story-card" href="/product-category/men/"><img src="/assets/edit-men.webp" alt="A silver signet ring styled with a notebook" loading="lazy"><div><div><p class="eyebrow">His kind of silver</p><h3>Understated.<br>Unmistakable.</h3></div><span class="text-link">Explore Men ${icon("arrow")}</span></div></a></div></section><section class="editorial"><img src="/assets/edit-pendant.webp" alt="A delicate silver pendant in natural light" loading="lazy" width="900" height="1000"><div class="editorial-copy"><p class="eyebrow">The Sereva philosophy</p><h2>Quiet confidence.<br>In sterling silver.</h2><p>Born from an appreciation for the effortless beauty of silver. Pieces that feel personal, refined, and comfortable enough to become part of your everyday.</p><a href="/about-us/" class="text-link">A little about us ${icon("arrow")}</a></div></section>${giftingSection()}${packagingSection()}<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">Notes on silver & style</p><h2>The Sereva Journal</h2></div><a class="text-link" href="/blog/">Read the journal ${icon("arrow")}</a></div>${journalCards()}</div></section><div class="brand-promise"><span class="symbol" aria-hidden="true">✧</span><p>For your everyday.<br>For your own kind of extraordinary.</p><span class="eyebrow">Sereva · The feeling is yours</span></div>`;
 }
 function breadcrumbs(items) {
   return `<nav class="breadcrumbs bound" aria-label="Breadcrumb"><a href="/">Home</a>${items.map(([n, u]) => `<span aria-hidden="true">/</span>${u ? `<a href="${u}">${esc(n)}</a>` : `<span aria-current="page">${esc(n)}</span>`}`).join("")}</nav>`;
@@ -263,7 +314,7 @@ function currentCollection() {
     .replace(/\/$/, "");
   const slug = path.split("/").pop();
   if (path === "/shop" || path === "/shop-2")
-    return { title: GIFT_EDITS.find((edit) => edit.key === new URLSearchParams(location.search).get("gift"))?.title || "All Jewellery", kind: "all" };
+    return { title: SHOP_CATEGORIES.find((category) => category.key === new URLSearchParams(location.search).get("category"))?.name || GIFT_EDITS.find((edit) => edit.key === new URLSearchParams(location.search).get("gift"))?.title || "All Jewellery", kind: "all" };
   if (path === "/new-arrivals")
     return { title: "New Arrivals", kind: "category", slug: "new-arrivals" };
   if (path.startsWith("/product-tag/"))
@@ -273,7 +324,7 @@ function currentCollection() {
       slug,
     };
   const c = CATEGORIES.find((c) => c.slug === slug);
-  return { title: c?.name || "Uncategorized", kind: "category", slug };
+  return { title: c?.slug === "pendants-pendants-sets-women" ? "Pendants & Sets" : c?.name || "Uncategorized", kind: "category", slug };
 }
 function collectionStart() {
   return location.pathname.replace(/\/page(?:\/|=)\d+\/?$/, "") || "/shop/";
@@ -289,7 +340,7 @@ function filteredProducts() {
   let arr = PRODUCTS.filter(
     (p) =>
       col.kind === "all" ||
-      (col.kind === "category" ? p.categories : p.tags).includes(col.slug),
+      (col.kind === "category" ? (["men", "women"].includes(col.slug) ? productGenders(p) : p.categories) : p.tags).includes(col.slug),
   );
   const q = new URLSearchParams(location.search).get("s");
   if (q)
@@ -300,9 +351,11 @@ function filteredProducts() {
     );
   const gift = GIFT_EDITS.find((edit) => edit.key === new URLSearchParams(location.search).get("gift"));
   if (gift) arr = arr.filter((p) => p.price >= gift.min && p.price < gift.max);
-  if (f.categories?.length)
-    arr = arr.filter((p) => f.categories.some((c) => p.categories.includes(c)));
-  if (f.stock) arr = arr.filter((p) => p.stock);
+  const category = SHOP_CATEGORIES.find((item) => item.key === new URLSearchParams(location.search).get("category"));
+  if (category) arr = arr.filter((p) => belongsToCategory(p, category));
+  if (f.categories?.length) arr = arr.filter((p) => SHOP_CATEGORIES.some((item) => f.categories.includes(item.key) && belongsToCategory(p, item)));
+  if (f.genders?.length) arr = arr.filter((p) => f.genders.some((gender) => productGenders(p).includes(gender)));
+  if (f.availability?.length === 1) arr = arr.filter((p) => f.availability[0] === "in-stock" ? p.stock : !p.stock);
   if (f.max) arr = arr.filter((p) => p.price <= Number(f.max));
   if (f.sizes?.length || f.colours?.length || f.finishes?.length) {
     arr = arr.filter((p) => {
@@ -316,7 +369,7 @@ function filteredProducts() {
       );
       if (!p.variations.length) return matches(attributes);
       return p.variations.some((variation) =>
-        (!f.stock || availableVariation(VARIATIONS[variation.id])) && matches([
+        (!f.availability?.includes("in-stock") || f.availability.includes("out-of-stock") || availableVariation(VARIATIONS[variation.id])) && matches([
           ...attributes.filter((a) => !a.variation),
           ...variation.attributes.map((a) => ({ name: a.name, options: [a.value] })),
         ]),
@@ -326,7 +379,8 @@ function filteredProducts() {
   const order = f.sort || new URLSearchParams(location.search).get("orderby");
   if (order === "price") arr.sort((a, b) => a.price - b.price);
   if (order === "price-desc") arr.sort((a, b) => b.price - a.price);
-  if (order === "name") arr.sort((a, b) => a.name.localeCompare(b.name));
+  if (order === "date" || !order || order === "featured") arr.sort((a, b) => (a.newestRank ?? Number.MAX_SAFE_INTEGER) - (b.newestRank ?? Number.MAX_SAFE_INTEGER));
+  if (order === "popularity") arr.sort((a, b) => (a.bestsellingRank ?? Number.MAX_SAFE_INTEGER) - (b.bestsellingRank ?? Number.MAX_SAFE_INTEGER));
   return arr;
 }
 const ATTRIBUTE_GROUPS = {
@@ -349,17 +403,14 @@ function filtersMarkup(prefix = "") {
     p.attributes.filter((a) => ATTRIBUTE_GROUPS[group].test(a.name)).flatMap((a) => a.options),
   ))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   const finishes = [...new Set(PRODUCTS.flatMap(finishValues))].sort();
-  return `<aside class="filters" aria-label="Product filters"><details open><summary>Category</summary>${[
-    ["Women", "women"],
-    ["Men", "men"],
-    ["New Arrivals", "new-arrivals"],
-    ["Diwali Edit", "diwali-edit"],
-  ].map(([name, slug]) => `<label><input type="checkbox" name="filter-category" value="${slug}" ${(f.categories || []).includes(slug) ? "checked" : ""}>${name}</label>`).join("")}</details>
+  const categoryOptions = SHOP_CATEGORIES.map((category) => `<label><input type="checkbox" name="filter-category" value="${category.key}" ${(f.categories || []).includes(category.key) ? "checked" : ""}>${category.name}</label>`).join("");
+  return `<aside class="filters" aria-label="Product filters">${new URLSearchParams(location.search).get("category") || currentCollection().kind === "category" ? "" : `<details open><summary>Category</summary>${categoryOptions}</details>`}
+  <details open><summary>Gender</summary>${[["Women", "women"], ["Men", "men"], ["Unisex", "unisex"]].map(([name, value]) => `<label><input type="checkbox" name="filter-gender" value="${value}" ${f.genders?.includes(value) ? "checked" : ""}>${name}</label>`).join("")}</details>
   <details open><summary>Price</summary><label class="sr-only" for="price-filter">Maximum price</label><input type="range" id="price-filter" min="850" max="38000" step="50" value="${f.max || 38000}"><div class="filter-range"><span>₹850</span><output id="price-value">${money(f.max || 38000)}</output></div></details>
   ${filterOptions("Size", "sizes", options("sizes"))}
   ${filterOptions("Colour", "colours", options("colours"))}
   ${filterOptions("Finish", "finishes", finishes)}
-  <details open><summary>Availability</summary><label><input type="checkbox" id="stock-filter" ${f.stock ? "checked" : ""}>In stock only</label></details>
+  <details open><summary>Availability</summary>${[["In stock", "in-stock"], ["Out of stock", "out-of-stock"]].map(([label, value]) => `<label><input type="checkbox" name="filter-availability" value="${value}" ${f.availability?.includes(value) ? "checked" : ""}>${label}</label>`).join("")}</details>
   <button class="text-link" data-clear-filters>Clear all filters</button><button class="button full filter-apply" data-apply-filters>Show pieces ${icon("arrow")}</button></aside>`
     .replaceAll('id="', 'id="' + prefix)
     .replaceAll('for="', 'for="' + prefix);
@@ -369,29 +420,15 @@ function collection() {
     q = new URLSearchParams(location.search).get("s");
   const title = q ? `Results for “${esc(q)}”` : esc(col.title);
   const arr = filteredProducts();
-  return `${breadcrumbs([[q ? "Search" : col.title]])}<section class="bound"><div class="collection-heading"><div><p class="eyebrow">925 Sterling Silver · Considered in every detail</p><h1>${title}</h1><p>${col.slug === "diwali-edit" ? "A little light, a lasting feeling. Silver to celebrate your own kind of special." : "Pieces to make your own. Explore the details, find your favourites, and wear what feels like you."}</p></div><span class="eyebrow">The feeling is yours</span></div><div class="category-chips"><a class="chip ${col.kind === "all" ? "active" : ""}" href="/shop/">All Jewellery</a>${[
-    "new-arrivals",
-    "women",
-    "men",
-    "diwali-edit",
-  ]
-    .map((s) => {
-      const c = CATEGORIES.find((c) => c.slug === s);
-      return c
-        ? `<a class="chip ${col.slug === s ? "active" : ""}" href="${c.path}">${esc(c.name)}</a>`
-        : "";
-    })
-    .join(
-      "",
-    )}</div><div class="catalog-toolbar"><div class="toolbar-left"><button class="filter-button" data-toggle-filters>${icon("filter")}Filters</button><p class="results-count" aria-live="polite">${arr.length} pieces</p></div><label><span class="sr-only">Sort products</span><select class="sort-select" id="sort-products">${[
-    ["featured", "Featured"],
-    ["price", "Price: low to high"],
-    ["price-desc", "Price: high to low"],
-    ["name", "Name: A to Z"],
+  return `${breadcrumbs([[q ? "Search" : col.title]])}<section class="bound"><div class="collection-heading"><h1>${title}</h1></div><div class="catalog-toolbar"><div class="toolbar-left"><button class="filter-button" data-toggle-filters>${icon("filter")}Filters</button><p class="results-count" aria-live="polite">${arr.length} pieces</p></div><label><span class="sr-only">Sort products</span><select class="sort-select" id="sort-products">${[
+    ["date", "Newest First"],
+    ["popularity", "Bestselling"],
+    ["price", "Price Low to High"],
+    ["price-desc", "Price High to Low"],
   ]
     .map(
       ([v, n]) =>
-        `<option value="${v}" ${(state.filter.sort || new URLSearchParams(location.search).get("orderby") || "featured") === v ? "selected" : ""}>${n}</option>`,
+        `<option value="${v}" ${(state.filter.sort || new URLSearchParams(location.search).get("orderby") || "date") === v ? "selected" : ""}>${n}</option>`,
     )
     .join(
       "",
@@ -444,7 +481,7 @@ function productTrail(p) {
   return [
     ["Shop All", "/shop/"],
     ...(parent ? [[parent.name, parent.path]] : []),
-    ...(category ? [[category.name, category.path]] : []),
+    ...(category ? [[category.slug === "pendants-pendants-sets-women" ? "Pendants & Sets" : category.name, category.path]] : []),
     [p.name],
   ];
 }
@@ -492,7 +529,7 @@ function reviewSection(p) {
 function productPage(p) {
   activeProduct = p;
   state.qty = 1;
-  const { desc } = productCopy(p);
+  const { desc, specs } = productCopy(p);
   const isRing = p.categories.some((slug) => ["rings-men", "rings-women"].includes(slug));
   return `${breadcrumbs(productTrail(p))}<div class="bound product-layout"><section class="gallery" aria-label="Product photographs"><button class="gallery-main" data-zoom="${p.id}" aria-label="Zoom image of ${esc(p.name)}">${image(p, 'id="main-product-image" fetchpriority="high"')}<span>${icon("zoom")}</span></button><div class="gallery-thumbs">${[p.image, ...p.gallery.slice(1)].map((src, i) => `<button class="${i === 0 ? "active" : ""}" data-gallery="${esc(src)}" aria-label="View image ${i + 1}"><img src="${esc(src)}" alt="${esc(p.name)} — view ${i + 1}" loading="lazy"></button>`).join("")}</div></section><section class="product-summary"><p class="eyebrow">Sereva · ${esc(categoryName(p))}</p><h1>${esc(p.name)}</h1><p class="detail-price" id="detail-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p><p class="tax-note">Inclusive of all taxes. Prices in Indian rupees.</p><p class="stock-line" id="stock-state"><span class="stock-dot"></span>${p.stock ? "In stock" : "Currently out of stock"} · Catalog preview</p><p class="description">${esc(desc || "Explore the detail and quiet beauty of this sterling silver piece.")}</p><form id="product-form" data-id="${p.id}">${p.attributes
     .filter((a) => a.variation)
@@ -502,7 +539,7 @@ function productPage(p) {
     )
     .join(
       "",
-    )}<div id="variation-message" class="preview-note" role="status" aria-live="polite" ${p.type === "variable" ? "" : "hidden"}>Choose your options to see availability.</div><div class="product-purchase"><div class="quantity"><button type="button" data-product-qty="-1" aria-label="Decrease quantity">−</button><output id="product-qty">1</output><button type="button" data-product-qty="1" aria-label="Increase quantity">+</button></div><button class="button" id="add-to-bag" ${!p.stock || !p.purchasable || p.type === "variable" ? "disabled" : ""}>${p.stock ? "Add to Bag" : "Out of Stock"} ${icon("arrow")}</button></div></form><div class="detail-actions"><button data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}">${icon("heart")} ${state.wishlist.includes(p.id) ? "Saved to wishlist" : "Save to wishlist"}</button>${isRing ? `<button type="button" data-open="size">${icon("ruler")}Size Guide</button>` : ""}</div><div class="detail-accordions"><details><summary>Delivery & returns</summary><p>Delivery within India. The published policy allows around 2 business days for dispatch, then 4–5 business days for delivery. Timings depend on location. <a href="/term-and-conditions/">Delivery details</a></p><p>Eligible return requests within 48 hours of delivery. Earrings are excluded except for damaged, defective or incorrect items. An uninterrupted unboxing video is required. <a href="/refund-returns/">Read the full policy</a></p></details><details><summary>Care for your silver</summary><p>Keep away from water, perfume and chemicals. Store each piece separately in a dry pouch. Natural tarnishing is a characteristic of silver. <a href="/jewellery-care/">Explore the care guide</a></p></details></div></section></div>${reviewSection(p)}<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">A little more to love</p><h2>Better together.</h2></div><a class="text-link" href="/shop/">Explore all ${icon("arrow")}</a></div><div class="product-grid">${PRODUCTS.filter(
+    )}<div id="variation-message" class="preview-note" role="status" aria-live="polite" ${p.type === "variable" ? "" : "hidden"}>Choose your options to see availability.</div><div class="product-purchase"><div class="quantity"><button type="button" data-product-qty="-1" aria-label="Decrease quantity">−</button><output id="product-qty">1</output><button type="button" data-product-qty="1" aria-label="Increase quantity">+</button></div><button class="button" id="add-to-bag" ${!p.stock || !p.purchasable || p.type === "variable" ? "disabled" : ""}>${!p.stock || !p.purchasable ? "Out of Stock" : p.type === "variable" ? purchasePrompt(p, null) : "Add to Bag"} ${icon("arrow")}</button></div></form>${deliverySection(p)}<div class="detail-actions"><button data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}">${icon("heart")} ${state.wishlist.includes(p.id) ? "Saved to wishlist" : "Save to wishlist"}</button>${isRing ? `<button type="button" data-open="size">${icon("ruler")}Size Guide</button>` : ""}</div><div class="detail-accordions"><details open><summary>Product details</summary><ul>${specs.filter((line) => !/^sku\s*:/i.test(line)).map((line) => `<li>${esc(line)}</li>`).join("") || `<li>${esc(desc)}</li>`}</ul></details><details><summary>Delivery & returns</summary><p>Delivery within India. The published policy allows around 2 business days for dispatch, then 4–5 business days for delivery. Timings depend on location. <a href="/term-and-conditions/">Delivery details</a></p><p>Eligible return requests within 48 hours of delivery. Earrings are excluded except for damaged, defective or incorrect items. An uninterrupted unboxing video is required. <a href="/refund-returns/">Read the full policy</a></p></details><details><summary>Care for your silver</summary><p>Keep away from water, perfume and chemicals. Store each piece separately in a dry pouch. Natural tarnishing is a characteristic of silver. <a href="/jewellery-care/">Explore the care guide</a></p></details></div></section></div>${reviewSection(p)}<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">A little more to love</p><h2>Better together.</h2></div><a class="text-link" href="/shop/">Explore all ${icon("arrow")}</a></div><div class="product-grid">${PRODUCTS.filter(
     (i) =>
       i.id !== p.id &&
       i.categories.some(
@@ -516,7 +553,7 @@ function productPage(p) {
     .map(productCard)
     .join(
       "",
-    )}</div></div></section><div class="mobile-purchase"><div><span id="mobile-price">${money(p.price)}</span><small id="mobile-selection">${p.type === "variable" ? "Select your options" : "925 Sterling Silver"}</small></div><button class="button" data-mobile-add ${!p.stock || !p.purchasable ? "disabled" : ""}>${!p.stock || !p.purchasable ? "Unavailable" : p.type === "variable" ? "Choose options" : "Add to Bag"} ${icon("arrow")}</button></div>`;
+    )}</div></div></section><div class="mobile-purchase"><div><span id="mobile-price">${money(p.price)}</span><small id="mobile-selection">${p.type === "variable" ? "Select your options" : "925 Sterling Silver"}</small></div><button class="button" data-mobile-add ${!p.stock || !p.purchasable ? "disabled" : ""}>${!p.stock || !p.purchasable ? "Unavailable" : p.type === "variable" ? purchasePrompt(p, null) : "Add to Bag"} ${icon("arrow")}</button></div>`;
 }
 function selectedVariation(p) {
   const selected = [
@@ -563,9 +600,10 @@ function updateVariation() {
   $("#variation-message").textContent = text;
   $("#stock-state").innerHTML = `<span class="stock-dot"></span>${text}`;
   $("#add-to-bag").disabled = !enabled;
+  $("#add-to-bag").innerHTML = `${enabled ? "Add to Bag" : complete ? "Unavailable" : purchasePrompt(p)} ${icon("arrow")}`;
   const mobileButton = $("[data-mobile-add]");
   mobileButton.disabled = !p.stock || !p.purchasable || (complete && !enabled);
-  mobileButton.innerHTML = `${enabled ? "Add to Bag" : complete ? "Unavailable" : "Choose options"} ${icon("arrow")}`;
+  mobileButton.innerHTML = `${enabled ? "Add to Bag" : complete ? "Unavailable" : purchasePrompt(p)} ${icon("arrow")}`;
 }
 function addToBag(p, variation = null) {
   if (!p.stock || !p.purchasable) {
@@ -600,7 +638,7 @@ function addToBag(p, variation = null) {
   save("bag", state.bag);
   header();
   openDrawer("bag");
-  toast(`${p.name} added to your bag.`);
+  toast(`${p.name} added to your bag. Free shipping included.`);
 }
 function linePrice(l) {
   return l.variation
@@ -620,9 +658,30 @@ function bagLines() {
     })
     .join("")}</ul>`;
 }
-function summary(checkout = false) {
+function giftOptions(prefix = "") {
+  return `<details class="gift-options"><summary>Make it a gift</summary><label class="field" for="${prefix}gift-message">Gift message <span class="field-hint">Optional · up to 250 characters</span><textarea id="${prefix}gift-message" name="gift-message" data-gift-message maxlength="250" rows="3">${esc(state.gift.message)}</textarea></label><label class="gift-packaging"><input type="checkbox" data-gift-packaging ${state.gift.packaging ? "checked" : ""}>Request gift packaging</label><p class="field-hint">Packaging options and availability are confirmed by our team.</p></details>`;
+}
+function deliverySection(p) {
+  return `<div class="purchase-delivery"><p>${icon("truck")}Free delivery across India</p><p>Same-day delivery in Jaipur, where available.</p><form id="delivery-form" data-id="${p.id}"><label class="sr-only" for="delivery-pin">Delivery PIN code</label><input id="delivery-pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="Enter delivery PIN code" required><button type="submit" class="text-link">Check delivery</button></form><p id="delivery-status" role="status" aria-live="polite"></p></div>`;
+}
+function deliveryEstimate(pin) {
+  const workingDate = (days) => {
+    const date = new Date();
+    while (days > 0) {
+      date.setDate(date.getDate() + 1);
+      if (![0, 6].includes(date.getDay())) days--;
+    }
+    return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  };
+  return `PIN ${pin} · Indicative delivery ${workingDate(6)}–${workingDate(7)}, based on dispatch and transit times. Contact us to confirm serviceability${pin.startsWith("302") ? " and same-day availability in Jaipur" : ""}.`;
+}
+const PACKAGING_IMAGE = "";
+function packagingSection() {
+  return `<section class="section bound packaging-section">${PACKAGING_IMAGE ? `<img src="${esc(PACKAGING_IMAGE)}" alt="JOHÉ gift packaging with a rosewood box, cotton pouch, branded card and ivory carry bag" loading="lazy">` : ""}<div><p class="eyebrow">The finishing touch</p><h2>Beautifully chosen.<br>Thoughtfully wrapped.</h2><p>Rosewood boxes. Cotton pouches. Branded cards. Ivory carry bags.</p><p>A little care in every detail, from the piece you choose to the moment it is opened.</p><a class="text-link" href="/shop/?gift=under-4000">Find a gift ${icon("arrow")}</a></div></section>`;
+}
+function summary(checkout = false, prefix = "") {
   const t = totals();
-  return `<aside class="order-summary"><h2>Your bag, considered.</h2><div class="summary-row"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div class="summary-row"><span>Preview code SEREVA10 <button data-remove-coupon aria-label="Remove coupon">×</button></span><span>− ${money(t.discount)}</span></div>` : ""}<div class="summary-row"><span>Shipping</span><span>Free Shipping</span></div><div class="summary-row"><span>Taxes</span><span><small>Included in prices</small></span></div><div class="summary-row total"><span>Preview total</span><span>${money(t.total)}</span></div>${!checkout ? `<form class="coupon-form" id="coupon-form"><label class="sr-only" for="coupon-code">Preview coupon code</label><input id="coupon-code" placeholder="Preview code: SEREVA10" autocomplete="off"><button>Apply</button></form><p id="coupon-message" class="search-meta" aria-live="polite"></p><a class="button full" href="/checkout/">Continue to checkout ${icon("arrow")}</a><a class="text-link" href="/shop/">Continue shopping</a>` : ""}<p class="preview-note">Prices are inclusive of all taxes. Free Shipping across India. This is a design preview. No payment is taken.</p></aside>`;
+  return `<aside class="order-summary"><h2>Your bag, considered.</h2><div class="summary-row"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div class="summary-row"><span>Preview code SEREVA10 <button data-remove-coupon aria-label="Remove coupon">×</button></span><span>− ${money(t.discount)}</span></div>` : ""}<div class="summary-row"><span>Shipping</span><span>Free Shipping</span></div><div class="summary-row"><span>Taxes</span><span><small>Included in prices</small></span></div><div class="summary-row total"><span>Preview total</span><span>${money(t.total)}</span></div>${giftOptions(prefix)}${!checkout ? `<form class="coupon-form" id="${prefix}coupon-form" data-coupon-form><label class="sr-only" for="${prefix}coupon-code">Preview coupon code</label><input id="${prefix}coupon-code" name="coupon" placeholder="Preview code: SEREVA10" autocomplete="off"><button>Apply</button></form><p id="${prefix}coupon-message" data-coupon-message class="search-meta" aria-live="polite"></p><a class="button full" href="/checkout/">Continue to checkout ${icon("arrow")}</a><a class="text-link" href="/shop/">Continue shopping</a>` : ""}<p class="preview-note">Prices are inclusive of all taxes. Free Shipping across India. This is a design preview. No payment is taken.</p></aside>`;
 }
 function cart() {
   return `${breadcrumbs([["Shopping Bag"]])}<div class="bound">${pageTitle("Your Bag", "A few things that feel like you.")}<div class="${state.bag.length ? "bag-layout" : "page-section"}">${state.bag.length ? bagLines() + summary() : empty("Your bag is waiting.", "There’s a little silver with your name on it. Find a piece to make your own.")}</div></div>`;
@@ -887,7 +946,7 @@ function navigate(url) {
   const u = new URL(url, location.origin);
   if (drawer.open) drawer.close();
   if ($("#lightbox").open) $("#lightbox").close();
-  if (location.pathname !== u.pathname) {
+  if (location.pathname !== u.pathname || location.search !== u.search) {
     state.filter = {};
     state.limit = 24;
     state.qty = 1;
@@ -912,8 +971,7 @@ function openDrawer(kind, payload) {
   const d = $("#drawer-body");
   if (kind === "bag")
     d.innerHTML = state.bag.length
-      ? bagLines() +
-        `<div class="order-summary"><div class="summary-row total"><span>Subtotal</span><span>${money(totals().subtotal)}</span></div><a href="/checkout/" class="button full">Checkout preview ${icon("arrow")}</a><a href="/cart/" class="button outline full" style="margin-top:10px">View your bag</a><p class="search-meta" style="margin-top:14px">Design preview. No payment is taken.</p></div>`
+      ? `<p class="shipping-unlocked">${icon("check")}Free shipping included</p>` + bagLines() + summary(false, "drawer-")
       : empty(
           "Your bag is waiting.",
           "Find a little silver that feels like you.",
@@ -1006,6 +1064,8 @@ function changeFilter(target) {
   const filterId = target.id.replace(/^mobile-/, "");
   const groups = {
     "filter-category": "categories",
+    "filter-gender": "genders",
+    "filter-availability": "availability",
     "filter-sizes": "sizes",
     "filter-colours": "colours",
     "filter-finishes": "finishes",
@@ -1015,7 +1075,6 @@ function changeFilter(target) {
     state.filter[group] = [...target.closest(".filters").querySelectorAll(`input[name="${target.name}"]:checked`)].map((input) => input.value);
   }
   if (filterId === "price-filter") state.filter.max = Number(target.value);
-  if (filterId === "stock-filter") state.filter.stock = target.checked;
   if (!(drawer.open && currentDrawer === "filters")) updateResults();
 }
 document.addEventListener("click", (e) => {
@@ -1049,6 +1108,10 @@ document.addEventListener("click", (e) => {
     const expanded = target.getAttribute("aria-expanded") === "true";
     target.setAttribute("aria-expanded", !expanded);
     $("#mega-menu").hidden = expanded;
+  }
+  if (target.hasAttribute("data-quick-add")) {
+    state.qty = 1;
+    addToBag(getProduct(target.dataset.quickAdd));
   }
   if (target.hasAttribute("data-wish")) toggleWish(target.dataset.wish);
   if (target.hasAttribute("data-gallery")) {
@@ -1149,6 +1212,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (t.matches("[data-gift-packaging]")) state.gift.packaging = t.checked;
   if (t.matches("#product-form input[type=radio]")) updateVariation();
   if (t.id === "sort-products") {
     state.filter.sort = t.value;
@@ -1156,12 +1220,13 @@ document.addEventListener("change", (e) => {
   }
   if (
     t.matches(
-      '[name=filter-category],[name=filter-sizes],[name=filter-colours],[name=filter-finishes],[id$="price-filter"],[id$="stock-filter"]',
+      '[name=filter-category],[name=filter-gender],[name=filter-availability],[name=filter-sizes],[name=filter-colours],[name=filter-finishes],[id$="price-filter"],[id$="stock-filter"]',
     )
   )
     changeFilter(t);
 });
 document.addEventListener("input", (e) => {
+  if (e.target.matches("[data-gift-message]")) state.gift.message = e.target.value.slice(0, 250);
   if (e.target.id === "search-input") updateSearch(e.target.value);
   if (e.target.id.endsWith("price-filter")) {
     e.target.closest(".filters").querySelector("output").textContent = money(
@@ -1173,13 +1238,17 @@ document.addEventListener("submit", (e) => {
   const form = e.target;
   if (
     !form.matches(
-      "#review-form,#product-form,#coupon-form,#checkout-form,#account-form,#reset-form,#tracking-form,#contact-form,#address-form,#profile-form,#search-form",
+      "#delivery-form,#review-form,#product-form,[data-coupon-form],#checkout-form,#account-form,#reset-form,#tracking-form,#contact-form,#address-form,#profile-form,#search-form",
     )
   )
     return;
   e.preventDefault();
   if (!form.reportValidity()) return;
   const data = new FormData(form);
+  if (form.id === "delivery-form") {
+    $("#delivery-status").textContent = deliveryEstimate(String(data.get("pin")));
+    return;
+  }
   if (form.id === "review-form") {
     const p = getProduct(form.dataset.id);
     const name = String(data.get("name") || "").trim();
@@ -1210,14 +1279,14 @@ document.addEventListener("submit", (e) => {
     const p = getProduct(form.dataset.id);
     addToBag(p, p.type === "variable" ? selectedVariation(p) : null);
   }
-  if (form.id === "coupon-form") {
-    const val = $("#coupon-code").value.trim().toUpperCase();
+  if (form.matches("[data-coupon-form]")) {
+    const val = String(data.get("coupon") || "").trim().toUpperCase();
     if (val === "SEREVA10") {
       state.coupon = val;
       refreshBag();
       toast("Preview discount applied.");
     } else {
-      $("#coupon-message").textContent =
+      form.parentElement.querySelector("[data-coupon-message]").textContent =
         "That preview code is not valid. Try SEREVA10.";
     }
   }
@@ -1236,6 +1305,8 @@ document.addEventListener("submit", (e) => {
       id: "SRE-PREVIEW-" + Date.now().toString(36).toUpperCase(),
       date: new Date().toLocaleDateString("en-IN"),
       total: t.total,
+      giftPackagingRequested: state.gift.packaging,
+      giftMessageRequested: Boolean(state.gift.message.trim()),
       lines: state.bag.map((l) => ({
         id: l.id,
         qty: l.qty,
@@ -1247,6 +1318,7 @@ document.addEventListener("submit", (e) => {
     save("orders", state.orders.slice(0, 30));
     state.bag = [];
     state.coupon = "";
+    state.gift = { message: "", packaging: false };
     save("bag", []);
     navigate("/checkout/order-received/?order=" + order.id);
   }
@@ -1339,3 +1411,5 @@ window.addEventListener("popstate", () => {
   render();
 });
 render();
+
+window.addEventListener("scroll", () => $("#header").classList.toggle("is-compact", window.scrollY > 60), { passive: true });

@@ -2,7 +2,7 @@
 
 A complete **HTML, CSS and vanilla JavaScript storefront preview**, prepared for Vercel review and a later WordPress/WooCommerce implementation. Sereva replaces the original store name in the visible design. The primary brand colours and observed desktop/mobile navigation hierarchy are preserved.
 
-The catalog snapshot contains **304 products and 240 variations**, with published INR prices, specifications, stock states and product photography captured on **17 November 2026**. This is a design preview: **accounts, checkout, payment and orders are browser simulations**, not live WooCommerce transactions.
+The catalog contains **304 products and 240 variations**. Prices, stock states and product photography retain the **17 November 2026** snapshot. Product descriptions and source newest/popularity ordering were refreshed for 302 products from JOHE’s public Store API on **14 December 2026**. Two products absent from that feed retain their earlier descriptions. This is a design preview: **accounts, checkout, payment and orders are browser simulations**, not live WooCommerce transactions.
 
 ## Deploy on Vercel
 
@@ -24,15 +24,15 @@ Open `http://localhost:3000`. Use an HTTP server with route fallback; opening th
 ## What works in the preview
 
 - Luxury homepage; original hierarchy in a desktop mega menu and expandable mobile menu; category discovery, collections, product/tag archives and preserved URLs.
-- Search suggestions/results, price/category/attribute/finish/availability filtering, sort, load more and legacy pagination paths.
+- Search suggestions/results; shared jewellery categories with gender filters and unisex brooch discovery; separate multi-select size/colour/finish filters; in-stock/out-of-stock choices; source-ranked newest/bestselling and price sorting; load more and preserved pagination paths.
 - All 304 product pages, galleries, zoom, original variation labels, variation-specific price/availability, quantity controls and clear unavailable/out-of-stock states.
 - Product review form with 1–5 star ratings, customer names, review text and average ratings. Reviews persist in the submitting browser and are visible on that device.
-- Browser wishlist, three-product comparison, bag drawer/page, quantity/removal, valid/invalid preview coupons (`SEREVA10`).
+- Browser wishlist, saved comparisons, vertical bag drawer/page, simple-product quick add, quantity/removal, drawer/cart preview coupons (`SEREVA10`), gift-message entry and gift-packaging requests.
 - Checkout validation, sandbox-success/decline UI, local order confirmation and demo order tracking. No gateway or courier is contacted.
 - Account sign-in/registration/reset previews, dashboard, preview orders, address/profile editing and logout. Passwords are discarded; no credential or account is stored.
 - Our Story, Jewellery Care, FAQs, Contact, policy pages, journal/archive layouts and documented holds for legacy/demo pages.
 
-Wishlist, bag, comparison and non-personal preview order summaries persist in localStorage. Account/profile/address values exist only in memory. Contact/checkout address data is not sent or persisted. Use sample details throughout.
+Wishlist, bag, comparison and non-personal preview order summaries persist in localStorage. Account/profile/address and gift-message values exist only in memory. Preview orders retain only whether gift options were requested, never the gift-message text. Contact/checkout address data is not sent or persisted. Use sample details throughout.
 
 ## Files
 
@@ -67,7 +67,7 @@ npm run check
 npm test
 ```
 
-Node 24.15+ is recommended for the development-only DOM test dependency. No Node dependency is needed to serve the storefront. Syntax checks and 17 interaction/data/route test groups pass. **Browser layout, touch/keyboard navigation and mobile performance remain unverified:** the managed preview service could not open its browser relay. These are explicitly recorded, not marked as passed.
+Node 24.15+ is recommended for the development-only DOM test dependency. No Node dependency is needed to serve the storefront. Syntax checks and 26 interaction/data/route test groups pass. **Browser layout, touch/keyboard navigation and mobile performance remain unverified:** the managed preview service could not open its browser relay. These are explicitly recorded, not marked as passed.
 
 ## Approval boundary
 
