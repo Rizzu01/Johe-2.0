@@ -761,23 +761,6 @@ button:disabled {
   font-size: 9px;
   margin-top: 17px;
 }
-.brand-promise {
-  border-top: 1px solid var(--line);
-  padding: 65px 20px;
-  text-align: center;
-  color: var(--brand);
-}
-.brand-promise .symbol {
-  font-size: 30px;
-}
-.brand-promise p {
-  font: clamp(27px, 3.1vw, 45px)/1.35 var(--serif);
-  max-width: 780px;
-  margin: 18px auto;
-}
-.brand-promise .eyebrow {
-  font-size: 8px;
-}
 .footer {
   background: var(--brand);
   color: white;
@@ -1009,13 +992,13 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 290 / 313;
-  padding: 20px 12px;
+  min-height: 176px;
+  padding: 18px 12px;
   background: #51251a;
   color: #fff8ef;
   text-align: center;
   text-decoration: none;
-  gap: 16px;
+  gap: 8px;
 }
 .gift-card:nth-child(2) {
   background: #805443;
@@ -1026,16 +1009,16 @@ button:disabled {
 }
 .gift-card h3 {
   margin: 0;
-  font: 400 clamp(20px, 3vw, 38px)/1.2 Arial, sans-serif;
+  font: 400 clamp(20px, 2.5vw, 32px)/1.2 Arial, sans-serif;
 }
 .gift-card p {
   margin: 0;
-  font: 400 clamp(14px, 1.7vw, 22px)/1.3 Arial, sans-serif;
+  font: 400 clamp(14px, 1.5vw, 18px)/1.3 Arial, sans-serif;
 }
 .gift-arrow {
-  width: 38px;
-  height: 24px;
-  margin-top: 12px;
+  width: 30px;
+  height: 19px;
+  margin-top: 4px;
   transition: transform .2s ease;
 }
 .gift-card:hover .gift-arrow { transform: translateX(5px); }
@@ -1049,7 +1032,7 @@ button:disabled {
     gap: 12px;
   }
   .gift-card {
-    aspect-ratio: 5/3;
+    min-height: 128px;
   }
   .filter-options label {
     min-height: 44px;
@@ -2568,16 +2551,6 @@ body:has(dialog[open]) {
   .journal-card .text-link {
     font-size: 8px;
     margin-top: 12px;
-  }
-  .brand-promise {
-    padding: 40px 24px;
-  }
-  .brand-promise p {
-    font-size: 29px;
-    margin: 15px auto;
-  }
-  .brand-promise .eyebrow {
-    font-size: 7px;
   }
   .footer {
     padding-top: 42px;
