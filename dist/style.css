@@ -283,9 +283,6 @@ button:disabled {
   font-size: 8px;
   letter-spacing: 0.16em;
 }
-.announcement-middle {
-  letter-spacing: 0.08em;
-}
 .header {
   background: white;
   position: sticky;
@@ -2280,7 +2277,7 @@ body:has(dialog[open]) {
     font-size: 7px;
     letter-spacing: 0.13em;
   }
-  .announcement span:not(.announcement-middle) {
+  .announcement-material {
     display: none;
   }
   .header .bound {
