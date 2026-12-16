@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#5e2316" />
     <meta
       name="description"
-      content="Discover Sereva. Thoughtfully chosen 925 sterling silver jewellery, for every day and every version of you."
+      content="Discover JOHE. Thoughtfully chosen 925 sterling silver jewellery, for every day and every version of you."
     />
-    <title>Sereva — A feeling, in silver.</title>
-    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <title>JOHE — A feeling, in silver.</title>
+    <link rel="icon" href="/assets/johe-logo.webp" type="image/webp" />
     <link
       rel="preload"
       href="/assets/editorial.woff"
@@ -28,10 +28,29 @@
     <header class="header" id="header"></header>
     <main id="main" tabindex="-1">
       <div class="loading" aria-label="Loading storefront">
-        <span class="wordmark">SEREVA</span><span>Discover your silver.</span>
+        <span class="wordmark"><img src="/assets/johe-logo.webp" alt="JOHE" width="426" height="396" /></span><span>Discover your silver.</span>
       </div>
     </main>
     <footer id="footer" class="footer"></footer>
+    <dialog id="newsletter" class="newsletter" aria-labelledby="newsletter-title">
+      <button class="icon-button newsletter-close" type="button" aria-label="Close newsletter" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+      <img class="newsletter-logo" src="/assets/johe-logo.webp" alt="JOHE" width="426" height="396" />
+      <h2 id="newsletter-title" tabindex="-1">Step Into Johe</h2>
+      <p id="newsletter-offer">Subscribe Our Newsletter for additional 5% off on first purchase</p>
+      <form id="newsletter-form">
+        <label class="sr-only" for="newsletter-email">Email address</label>
+        <input id="newsletter-email" type="email" name="email" autocomplete="email" maxlength="254" placeholder="Email address" required />
+        <button class="button" type="submit">Subscribe Newsletter</button>
+      </form>
+      <p class="newsletter-note" id="newsletter-note">Design preview. Email stays on this page.</p>
+      <div id="newsletter-reward" hidden>
+        <code id="newsletter-code"></code>
+        <p>Use this preview code in your bag for 5% off your first order.</p>
+        <button class="button" type="button" data-newsletter-finish>Continue Shopping</button>
+      </div>
+    </dialog>
     <dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
       <div class="drawer-head">
         <h2 id="drawer-title"></h2>
@@ -53,7 +72,7 @@
     </div>
     <noscript
       ><p class="notice">
-        Please enable JavaScript to explore the Sereva storefront. Shopping and
+        Please enable JavaScript to explore the JOHE storefront. Shopping and
         account actions on this preview do not create live orders or accounts.
       </p></noscript
     >

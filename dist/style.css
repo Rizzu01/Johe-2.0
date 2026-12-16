@@ -303,11 +303,18 @@ button:disabled {
 .wordmark {
   display: inline-flex;
   flex-direction: column;
+  align-items: center;
   text-align: center;
-  gap: 7px;
-  font: 40px/0.85 var(--serif);
-  letter-spacing: 0.16em;
+  gap: 2px;
   color: var(--brand);
+}
+.wordmark img {
+  width: auto;
+  height: 58px;
+  object-fit: contain;
+}
+.header.is-compact .wordmark img {
+  height: 48px;
 }
 .wordmark span {
   font: 7px/1 var(--sans);
@@ -485,26 +492,6 @@ button:disabled {
   width: 35px;
   height: 1px;
   background: var(--blush);
-}
-.hero-rotation {
-  position: absolute;
-  inset-inline-end: var(--gutter);
-  bottom: 10px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid #fff7;
-  border-radius: 50%;
-  background: #18080a99;
-  color: white;
-}
-.hero-rotation:hover {
-  background: #18080ad9;
-}
-.hero-rotation svg {
-  width: 18px;
-  height: 18px;
 }
 .benefits {
   display: grid;
@@ -803,8 +790,11 @@ button:disabled {
 }
 .footer .wordmark {
   color: white;
-  font-size: 40px;
-  text-align: left;
+  gap: 12px;
+}
+.footer .wordmark img {
+  height: 90px;
+  background: var(--surface);
 }
 .footer-about p {
   max-width: 210px;
@@ -1995,9 +1985,74 @@ button:disabled {
   box-shadow: -20px 0 70px #0002;
 }
 .drawer::backdrop,
-.lightbox::backdrop {
+.lightbox::backdrop,
+.newsletter::backdrop {
   background: #0006;
   backdrop-filter: blur(2px);
+}
+.newsletter {
+  width: min(420px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 24px clamp(20px, 5vw, 36px) 28px;
+  border: 1px solid var(--blush);
+  background: #fffaf7;
+  color: var(--brand);
+  text-align: center;
+  box-shadow: 0 18px 64px #18080a45;
+}
+.newsletter-close {
+  position: absolute;
+  inset: 8px 8px auto auto;
+}
+.newsletter-logo {
+  width: 102px;
+  height: auto;
+  margin: 0 auto 6px;
+  object-fit: contain;
+}
+.newsletter h2 {
+  font-size: clamp(28px, 6vw, 36px);
+  line-height: 1.1;
+}
+.newsletter p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#newsletter-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+#newsletter-form input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #b98d7d;
+  background: white;
+  font-size: 16px;
+}
+.newsletter .button {
+  width: 100%;
+}
+.newsletter .newsletter-note {
+  font-size: 11px;
+}
+.newsletter [hidden] {
+  display: none;
+}
+#newsletter-code {
+  display: inline-block;
+  margin-top: 17px;
+  padding: 8px 14px;
+  border: 1px dashed #b98d7d;
+  background: white;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+#newsletter-reward .button {
+  margin-top: 18px;
 }
 .drawer-head {
   display: flex;
@@ -2292,9 +2347,11 @@ body:has(dialog[open]) {
     display: grid;
     justify-self: start;
   }
-  .wordmark {
-    font-size: 30px;
-    gap: 6px;
+  .wordmark img {
+    height: 48px;
+  }
+  .header.is-compact .wordmark img {
+    height: 44px;
   }
   .wordmark span {
     font-size: 6px;
@@ -2541,8 +2598,8 @@ body:has(dialog[open]) {
     font-size: 10px;
     max-width: 145px;
   }
-  .footer .wordmark {
-    font-size: 32px;
+  .footer .wordmark img {
+    height: 72px;
   }
   .footer h2 {
     font-size: 9px;
@@ -2924,9 +2981,6 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 370px) {
-  .wordmark {
-    font-size: 27px;
-  }
   .benefits {
     font-size: 7px;
   }
