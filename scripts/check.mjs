@@ -78,10 +78,15 @@ function pass(s) {
 }
 const config = JSON.parse(readFileSync(root + "/vercel.json", "utf8"));
 const rewrite = new RegExp("^" + config.rewrites[0].source + "$");
+const heroImagePaths = [
+  "/assets/hero-2.webp",
+  "/assets/hero-crystal-frame.webp",
+  "/assets/hero-oval-link.webp",
+];
 for (const path of [
   "/style.css",
   "/store.js",
-  "/assets/hero.webp",
+  ...heroImagePaths,
   "/catalog.js",
   "/variations.js",
   "/content.js",
@@ -98,6 +103,9 @@ for (const p of catalog.products) {
   for (const v of p.variations) assert(w.SEREVA_VARIATIONS[v.id]);
 }
 assert.equal(q("h1").textContent, "A little silver.A lot of you.");
+assert.deepEqual(qa(".hero-photo").map((photo) => photo.getAttribute("src")), heroImagePaths);
+assert.equal(q(".hero-photo.is-active").getAttribute("src"), heroImagePaths[0]);
+assert(heroImagePaths.every((path) => existsSync(root + "/dist" + path)));
 assert.equal(qa('.category-card:not([data-carousel-copy])').length, 6);
 assert.equal(qa('[data-carousel-copy]').length, 6);
 assert.equal(q('.category-card[href="/shop/?category=brooches"]').textContent.trim(), "Brooches");

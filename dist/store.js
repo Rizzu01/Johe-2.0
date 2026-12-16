@@ -274,9 +274,9 @@ function startCategorySlider() {
   };
 }
 const HERO_SLIDES = [
-  { image: "/assets/hero.webp", alt: "Portrait of a woman wearing earrings and rings against a burgundy backdrop", width: 1672, height: 941 },
-  { image: "/assets/hero-earrings.webp", alt: "Portrait featuring silver hoop earrings and a silver ring", width: 1672, height: 941 },
-  { image: "/assets/hero-necklace.webp", alt: "Portrait featuring a silver pendant necklace and stud earrings", width: 1672, height: 941 },
+  { image: "/assets/hero-2.webp", alt: "Portrait featuring an Aurelle pavé earring and Atlas ring", width: 1672, height: 941 },
+  { image: "/assets/hero-crystal-frame.webp", alt: "Portrait featuring a rectangular Crystal Frame Hoop earring", width: 1671, height: 941 },
+  { image: "/assets/hero-oval-link.webp", alt: "Portrait featuring a polished silver Oval Link Hoop earring", width: 1672, height: 941 },
 ];
 function heroSection() {
   return `<section class="hero">
