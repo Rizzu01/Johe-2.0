@@ -3319,3 +3319,14 @@ html {
 @media (forced-colors: active) {
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
 }
+
+/* Quick cart options share the storefront's existing drawer and swatches. */
+.quick-preview { display:grid; grid-template-columns:100px minmax(0,1fr); gap:18px; align-items:center; margin-bottom:24px; }
+.quick-preview img { width:100px; height:112px; object-fit:contain; }
+.quick-preview h3 { font-size:22px; margin-bottom:8px; }
+#quick-form .variant-group { margin-bottom:20px; }
+#quick-form .option span { display:flex; align-items:center; gap:7px; }
+#quick-form .option:has(input:disabled) { opacity:.4; text-decoration:line-through; }
+#quick-form .option input:disabled { cursor:not-allowed; }
+.quick-add:disabled, .search-quick:disabled, #quick-form button:disabled { opacity:.6; cursor:not-allowed; }
+.search-quick { margin-top:8px; min-height:36px; font-size:11px; }
