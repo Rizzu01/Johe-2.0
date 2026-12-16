@@ -276,7 +276,7 @@ function startCategorySlider() {
 const HERO_SLIDES = [
   { image: "/assets/hero-2.webp", alt: "Portrait featuring an Aurelle pavé earring and Atlas ring", width: 1672, height: 941 },
   { image: "/assets/hero-crystal-frame.webp", alt: "Portrait featuring a rectangular Crystal Frame Hoop earring", width: 1671, height: 941 },
-  { image: "/assets/hero-oval-link.webp", alt: "Portrait featuring a polished silver Oval Link Hoop earring", width: 1672, height: 941 },
+  { image: "/assets/hero-flutter-bloom.webp", alt: "Portrait featuring the pink butterfly pendant and matching stud from the Flutter Bloom Pendant Set", width: 1672, height: 941 },
 ];
 function heroSection() {
   return `<section class="hero">

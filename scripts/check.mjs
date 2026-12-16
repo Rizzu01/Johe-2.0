@@ -81,7 +81,7 @@ const rewrite = new RegExp("^" + config.rewrites[0].source + "$");
 const heroImagePaths = [
   "/assets/hero-2.webp",
   "/assets/hero-crystal-frame.webp",
-  "/assets/hero-oval-link.webp",
+  "/assets/hero-flutter-bloom.webp",
 ];
 for (const path of [
   "/style.css",
