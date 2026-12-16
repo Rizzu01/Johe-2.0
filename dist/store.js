@@ -26,6 +26,8 @@ const icons = {
     "M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z",
   bag: "M5 8h14l2 13H3L5 8Zm3 1V6a4 4 0 0 1 8 0v3",
   arrow: "M3 12h17m-6-6 6 6-6 6",
+  pause: "M9 5v14M15 5v14",
+  play: "m8 5 12 7-12 7Z",
   down: "m7 10 5 5 5-5",
   close: "m6 6 12 12M18 6 6 18",
   menu: "M3 7h18M3 16h18",
@@ -271,6 +273,78 @@ function startCategorySlider() {
     window.removeEventListener("pointercancel", releaseTouch);
   };
 }
+const HERO_SLIDES = [
+  { image: "/assets/hero.webp", alt: "Portrait of a woman wearing earrings and rings against a burgundy backdrop", width: 1672, height: 941 },
+  { image: "/assets/hero-earrings.webp", alt: "Portrait featuring silver hoop earrings and a silver ring", width: 1672, height: 941 },
+  { image: "/assets/hero-necklace.webp", alt: "Portrait featuring a silver pendant necklace and stud earrings", width: 1672, height: 941 },
+];
+function heroSection() {
+  return `<section class="hero">
+    ${HERO_SLIDES.map((slide, index) => `<img class="hero-photo${index === 0 ? " is-active" : ""}" src="${slide.image}" alt="${slide.alt}" width="${slide.width}" height="${slide.height}" ${index === 0 ? 'fetchpriority="high"' : 'fetchpriority="low" decoding="async" aria-hidden="true"'}>`).join("")}
+    <div class="hero-content bound">
+      <p class="eyebrow">925 Sterling Silver · The everyday edit</p>
+      <h1>A little silver.<br><em>A lot of you.</em></h1>
+      <div class="hero-actions">
+        <a href="/product-category/women/" class="button light">Shop Women ${icon("arrow")}</a>
+        <a href="/product-category/men/" class="button ghost-light">Shop Men ${icon("arrow")}</a>
+      </div>
+    </div>
+    <div class="hero-foot"><span>THE FEELING IS YOURS</span></div>
+    <button class="hero-rotation" type="button" aria-label="Pause hero images"></button>
+  </section>`;
+}
+let stopHeroRotation;
+function startHeroRotation() {
+  stopHeroRotation?.();
+  stopHeroRotation = undefined;
+  const control = $(".hero-rotation");
+  if (!control) return;
+  const slides = $$(".hero .hero-photo");
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let current = 0;
+  let paused = motion.matches;
+  let timer;
+
+  function advance() {
+    if (document.hidden) return;
+    for (let offset = 1; offset < slides.length; offset++) {
+      const next = (current + offset) % slides.length;
+      const slide = slides[next];
+      if (!slide.complete || !slide.naturalWidth) continue;
+      slides[current].classList.remove("is-active");
+      slides[current].setAttribute("aria-hidden", "true");
+      slide.classList.add("is-active");
+      slide.removeAttribute("aria-hidden");
+      current = next;
+      return;
+    }
+  }
+
+  function syncPlayback() {
+    clearInterval(timer);
+    control.setAttribute("aria-label", paused ? "Play hero images" : "Pause hero images");
+    control.innerHTML = icon(paused ? "play" : "pause");
+    if (!paused) timer = setInterval(advance, 5000);
+  }
+
+  function onMotionChange(event) {
+    if (event.matches && !paused) {
+      paused = true;
+      syncPlayback();
+    }
+  }
+
+  control.addEventListener("click", () => {
+    paused = !paused;
+    syncPlayback();
+  });
+  motion.addEventListener?.("change", onMotionChange);
+  syncPlayback();
+  stopHeroRotation = () => {
+    clearInterval(timer);
+    motion.removeEventListener?.("change", onMotionChange);
+  };
+}
 function home() {
   const cats = [
     ["Rings", "rings-women", "lustre-band"],
@@ -290,7 +364,7 @@ function home() {
     ],
     ["Brooches", "brooches-men", "/assets/edit-brooch.webp"],
   ];
-  return `<section class="hero"><img class="hero-photo" src="/assets/hero.webp" alt="Portrait of a woman wearing earrings and rings against a burgundy backdrop" width="1672" height="941" fetchpriority="high"><div class="hero-content bound"><p class="eyebrow">925 Sterling Silver · The everyday edit</p><h1>A little silver.<br><em>A lot of you.</em></h1><div class="hero-actions"><a href="/product-category/women/" class="button light">Shop Women ${icon("arrow")}</a><a href="/product-category/men/" class="button ghost-light">Shop Men ${icon("arrow")}</a></div></div><div class="hero-foot"><span>THE FEELING IS YOURS</span></div></section><div class="benefits"><div>${icon("sparkle")}<span>925 Sterling Silver</span></div><div>${icon("truck")}<span>Free Shipping Across India</span></div><a href="/refund-returns/">${icon("return")}<span>Easy 48-Hour Returns*</span></a></div><section class="section bound"><div class="section-head"><div><p class="eyebrow">Find your everyday signature</p><h2>Shop by Category</h2></div><a href="/shop/" class="text-link">All jewellery ${icon("arrow")}</a></div><div class="category-slider"><div class="category-grid" id="category-carousel" role="region" aria-label="Shop by category" tabindex="0">${cats
+  return `${heroSection()}<div class="benefits"><div>${icon("sparkle")}<span>925 Sterling Silver</span></div><div>${icon("truck")}<span>Free Shipping Across India</span></div><a href="/refund-returns/">${icon("return")}<span>Easy 48-Hour Returns*</span></a></div><section class="section bound"><div class="section-head"><div><p class="eyebrow">Find your everyday signature</p><h2>Shop by Category</h2></div><a href="/shop/" class="text-link">All jewellery ${icon("arrow")}</a></div><div class="category-slider"><div class="category-grid" id="category-carousel" role="region" aria-label="Shop by category" tabindex="0">${cats
     .map(([n, s, img]) => {
       const p = bySlug(img);
       return `<a class="category-card" href="${`/shop/?category=${SHOP_CATEGORIES.find((category) => category.slugs.includes(s))?.key || "rings"}`}"><div class="photo"><img src="${p ? p.image : img}" alt="${esc(n)}" width="400" height="460" loading="lazy"></div><span class="category-name">${n}${icon("arrow")}</span></a>`;
@@ -933,6 +1007,7 @@ function render() {
   $("#main").innerHTML = html;
   watchReviewList();
   startCategorySlider();
+  startHeroRotation();
   document.title = title;
   header();
   footer();
