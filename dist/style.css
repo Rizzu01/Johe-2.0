@@ -2108,7 +2108,13 @@ button:disabled {
   align-items: center;
 }
 .search-item img {
+  display: block;
+  width: 65px;
+  height: 65px;
+  max-width: 100%;
   aspect-ratio: 1;
+  object-fit: contain;
+  object-position: center;
 }
 .search-item h3 {
   font-size: 20px;
