@@ -702,7 +702,8 @@ function couponRate(code) {
 function totals() {
   let subtotal = state.bag.reduce((n, l) => n + linePrice(l) * l.qty, 0);
   let discount = Math.round(subtotal * couponRate(state.coupon));
-  return { subtotal, discount, total: subtotal - discount };
+  const packaging = state.gift.packaging ? 99 : 0;
+  return { subtotal, discount, packaging, total: subtotal - discount + packaging };
 }
 function bagLines() {
   return `<ul class="bag-list">${state.bag
@@ -713,7 +714,7 @@ function bagLines() {
     .join("")}</ul>`;
 }
 function giftOptions(prefix = "") {
-  return `<details class="gift-options"><summary>Make it a gift</summary><label class="field" for="${prefix}gift-message">Gift message <span class="field-hint">Optional · up to 250 characters</span><textarea id="${prefix}gift-message" name="gift-message" data-gift-message maxlength="250" rows="3">${esc(state.gift.message)}</textarea></label><label class="gift-packaging"><input type="checkbox" data-gift-packaging ${state.gift.packaging ? "checked" : ""}>Request gift packaging</label><p class="field-hint">Packaging options and availability are confirmed by our team.</p></details>`;
+  return `<details class="gift-options"><summary>Make it a gift</summary><label class="field" for="${prefix}gift-message">Gift message <span class="field-hint">Optional · up to 100 characters</span><textarea id="${prefix}gift-message" name="gift-message" data-gift-message maxlength="100" placeholder="Up to 100 characters" rows="3">${esc(state.gift.message)}</textarea></label><label class="gift-packaging"><input type="checkbox" data-gift-packaging ${state.gift.packaging ? "checked" : ""}>Request gift packaging · ₹99</label><p class="field-hint"><a class="text-link" href="/contact/">Contact us for special packaging</a></p></details>`;
 }
 function deliverySection(p) {
   return `<div class="purchase-delivery"><p>${icon("truck")}Free delivery across India</p><p>Same-day delivery in Jaipur, where available.</p><form id="delivery-form" data-id="${p.id}"><label class="sr-only" for="delivery-pin">Delivery PIN code</label><input id="delivery-pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="Enter delivery PIN code" required><button type="submit" class="text-link">Check delivery</button></form><p id="delivery-status" role="status" aria-live="polite"></p></div>`;
@@ -735,7 +736,7 @@ function packagingSection() {
 }
 function summary(checkout = false, prefix = "") {
   const t = totals();
-  return `<aside class="order-summary"><h2>Your bag, considered.</h2><div class="summary-row"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div class="summary-row"><span>Preview code ${esc(state.coupon)} <button data-remove-coupon aria-label="Remove coupon">×</button></span><span>− ${money(t.discount)}</span></div>` : ""}<div class="summary-row"><span>Shipping</span><span>Free Shipping</span></div><div class="summary-row"><span>Taxes</span><span><small>Included in prices</small></span></div><div class="summary-row total"><span>Preview total</span><span>${money(t.total)}</span></div>${giftOptions(prefix)}${!checkout ? `<form class="coupon-form" id="${prefix}coupon-form" data-coupon-form><label class="sr-only" for="${prefix}coupon-code">Preview coupon code</label><input id="${prefix}coupon-code" name="coupon" placeholder="Enter discount code" autocomplete="off"><button>Apply</button></form><p id="${prefix}coupon-message" data-coupon-message class="search-meta" aria-live="polite"></p><a class="button full" href="/checkout/">Continue to checkout ${icon("arrow")}</a><a class="text-link" href="/shop/">Continue shopping</a>` : ""}<p class="preview-note">Prices are inclusive of all taxes. Free Shipping across India. This is a design preview. No payment is taken.</p></aside>`;
+  return `<aside class="order-summary"><h2>Your bag, considered.</h2><div class="summary-row"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div class="summary-row"><span>Preview code ${esc(state.coupon)} <button data-remove-coupon aria-label="Remove coupon">×</button></span><span>− ${money(t.discount)}</span></div>` : ""}<div class="summary-row"><span>Shipping</span><span>Free Shipping</span></div><div class="summary-row"><span>Taxes</span><span><small>Included in prices</small></span></div><div class="summary-row" data-packaging-fee style="${t.packaging ? "" : "display:none"}"><span>Gift packaging</span><span>₹99</span></div><div class="summary-row total"><span>Preview total</span><span data-order-total>${money(t.total)}</span></div>${giftOptions(prefix)}${!checkout ? `<form class="coupon-form" id="${prefix}coupon-form" data-coupon-form><label class="sr-only" for="${prefix}coupon-code">Preview coupon code</label><input id="${prefix}coupon-code" name="coupon" placeholder="Enter discount code" autocomplete="off"><button>Apply</button></form><p id="${prefix}coupon-message" data-coupon-message class="search-meta" aria-live="polite"></p><a class="button full" href="/checkout/">Continue to checkout ${icon("arrow")}</a><a class="text-link" href="/shop/">Continue shopping</a>` : ""}<p class="preview-note">Prices are inclusive of all taxes. Free Shipping across India. This is a design preview. No payment is taken.</p></aside>`;
 }
 function cart() {
   return `${breadcrumbs([["Shopping Bag"]])}<div class="bound">${pageTitle("Your Bag", "A few things that feel like you.")}<div class="${state.bag.length ? "bag-layout" : "page-section"}">${state.bag.length ? bagLines() + summary() : empty("Your bag is waiting.", "There’s a little silver with your name on it. Find a piece to make your own.")}</div></div>`;
@@ -1267,7 +1268,13 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.matches("[data-gift-packaging]")) state.gift.packaging = t.checked;
+  if (t.matches("[data-gift-packaging]")) {
+    state.gift.packaging = t.checked;
+    const summary = t.closest(".order-summary");
+    const amounts = totals();
+    summary.querySelector("[data-packaging-fee]").style.display = amounts.packaging ? "" : "none";
+    summary.querySelector("[data-order-total]").textContent = money(amounts.total);
+  }
   if (t.matches("#product-form input[type=radio]")) updateVariation();
   if (t.id === "sort-products") {
     state.filter.sort = t.value;
@@ -1281,7 +1288,7 @@ document.addEventListener("change", (e) => {
     changeFilter(t);
 });
 document.addEventListener("input", (e) => {
-  if (e.target.matches("[data-gift-message]")) state.gift.message = e.target.value.slice(0, 250);
+  if (e.target.matches("[data-gift-message]")) state.gift.message = e.target.value.slice(0, 100);
   if (e.target.id === "search-input") updateSearch(e.target.value);
   if (e.target.id.endsWith("price-filter")) {
     e.target.closest(".filters").querySelector("output").textContent = money(
@@ -1364,6 +1371,7 @@ document.addEventListener("submit", (e) => {
       date: new Date().toLocaleDateString("en-IN"),
       total: t.total,
       giftPackagingRequested: state.gift.packaging,
+      giftPackagingFee: t.packaging,
       giftMessageRequested: Boolean(state.gift.message.trim()),
       lines: state.bag.map((l) => ({
         id: l.id,
