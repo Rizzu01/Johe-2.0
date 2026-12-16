@@ -3294,6 +3294,7 @@ body:has(dialog[open]) {
 }
 .header .wordmark {
   display: grid;
+  place-content: center;
   place-items: center;
   height: 110px;
   overflow: hidden;
