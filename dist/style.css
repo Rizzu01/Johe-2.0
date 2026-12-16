@@ -310,11 +310,11 @@ button:disabled {
 }
 .wordmark img {
   width: auto;
-  height: 58px;
+  height: 76px;
   object-fit: contain;
 }
 .header.is-compact .wordmark img {
-  height: 48px;
+  height: 62px;
 }
 .wordmark span {
   font: 7px/1 var(--sans);
@@ -2348,10 +2348,10 @@ body:has(dialog[open]) {
     justify-self: start;
   }
   .wordmark img {
-    height: 48px;
+    height: 58px;
   }
   .header.is-compact .wordmark img {
-    height: 44px;
+    height: 54px;
   }
   .wordmark span {
     font-size: 6px;
