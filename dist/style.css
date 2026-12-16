@@ -3332,3 +3332,17 @@ html {
     height: 81px;
   }
 }
+
+/* Keep the logo frame and masthead in sync as the header compacts. */
+@media (prefers-reduced-motion: no-preference) {
+  .header .masthead,
+  .header .wordmark,
+  .header .wordmark img {
+    transition: height 0.32s ease-in-out;
+  }
+  .header .main-nav,
+  .header .main-nav > a,
+  .header .mega-toggle {
+    transition: height 0.32s ease-in-out;
+  }
+}
