@@ -272,17 +272,6 @@ button:disabled {
   font-size: 11px;
   letter-spacing: 0.14em;
 }
-.announcement {
-  min-height: 31px;
-  padding: 7px var(--gutter);
-  background: var(--brand);
-  color: white;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 8px;
-  letter-spacing: 0.16em;
-}
 .header {
   background: white;
   position: sticky;
@@ -454,20 +443,13 @@ button:disabled {
   margin-bottom: 26px;
 }
 .hero h1 {
-  font-size: clamp(60px, 7.5vw, 112px);
+  font-size: clamp(42px, 6.2vw, 90px);
   line-height: 1;
   letter-spacing: -0.05em;
   max-width: 690px;
 }
 .hero h1 em {
   font-weight: 400;
-}
-.hero-copy {
-  max-width: 310px;
-  font-size: 12px;
-  line-height: 1.8;
-  margin-top: 24px;
-  color: #ffffffe0;
 }
 .hero-actions {
   display: flex;
@@ -483,17 +465,13 @@ button:disabled {
   left: var(--gutter);
   right: var(--gutter);
   display: flex;
-  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
   font-size: 8px;
   letter-spacing: 0.13em;
   color: #fffc;
 }
-.hero-foot span:first-child {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.hero-foot span:first-child:before {
+.hero-foot::before {
   content: "";
   width: 35px;
   height: 1px;
@@ -2213,9 +2191,6 @@ body:has(dialog[open]) {
   .masthead {
     height: 80px;
   }
-  .hero h1 {
-    font-size: 78px;
-  }
   .hero {
     min-height: 550px;
   }
@@ -2270,15 +2245,6 @@ body:has(dialog[open]) {
 @media (max-width: 760px) {
   html {
     scroll-padding-top: 85px;
-  }
-  .announcement {
-    justify-content: center;
-    min-height: 28px;
-    font-size: 7px;
-    letter-spacing: 0.13em;
-  }
-  .announcement-material {
-    display: none;
   }
   .header .bound {
     width: calc(100% - 24px);
@@ -2340,16 +2306,6 @@ body:has(dialog[open]) {
     letter-spacing: 0.17em;
     margin-bottom: 18px;
   }
-  .hero h1 {
-    font-size: clamp(56px, 12.7vw, 85px);
-    line-height: 1;
-    max-width: 500px;
-  }
-  .hero-copy {
-    font-size: 11px;
-    max-width: 260px;
-    margin-top: 19px;
-  }
   .hero-actions {
     margin-top: 24px;
     gap: 10px;
@@ -2365,9 +2321,6 @@ body:has(dialog[open]) {
     bottom: 22px;
     font-size: 6px;
     letter-spacing: 0.1em;
-  }
-  .hero-foot span:last-child {
-    display: none;
   }
   .benefits {
     gap: 8px;
@@ -2942,9 +2895,6 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 370px) {
-  .hero h1 {
-    font-size: 51px;
-  }
   .wordmark {
     font-size: 27px;
   }
