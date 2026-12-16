@@ -3287,3 +3287,47 @@ body:has(dialog[open]) {
   .category-name { font-size: 17px; }
   .packaging-section { padding: 32px 22px; }
 }
+
+/* Frame the visible JOHE artwork within the navbar. */
+.header .masthead {
+  height: 110px;
+}
+.header .wordmark {
+  display: grid;
+  place-items: center;
+  height: 110px;
+  overflow: hidden;
+}
+.header .wordmark img {
+  height: 122px;
+  max-width: none;
+}
+.header.is-compact .masthead,
+.header.is-compact .wordmark {
+  height: 80px;
+}
+.header.is-compact .wordmark img {
+  height: 94px;
+}
+html {
+  scroll-padding-top: 160px;
+}
+@media (max-width: 760px) {
+  html {
+    scroll-padding-top: 92px;
+  }
+  .header .masthead,
+  .header .wordmark {
+    height: 84px;
+  }
+  .header .wordmark img {
+    height: 101px;
+  }
+  .header.is-compact .masthead,
+  .header.is-compact .wordmark {
+    height: 68px;
+  }
+  .header.is-compact .wordmark img {
+    height: 81px;
+  }
+}
