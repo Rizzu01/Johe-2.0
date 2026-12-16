@@ -2285,7 +2285,7 @@ body:has(dialog[open]) {
     align-items: end;
   }
   .hero-photo {
-    object-position: 68% 20%;
+    object-position: 92% 20%;
     height: 73%;
     object-fit: cover;
   }
