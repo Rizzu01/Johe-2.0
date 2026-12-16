@@ -192,8 +192,40 @@ function footer() {
   $("#footer").innerHTML =
     `<div class="bound footer-grid"><div class="footer-about"><a href="/" class="wordmark" aria-label="JOHE home"><img src="/assets/johe-logo.webp" alt="" width="426" height="396"><span>925 STERLING SILVER</span></a></div><div class="footer-links"><h2>Information</h2><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-returns/">Refund Policy</a><a href="/term-and-conditions/">Terms & Conditions</a></div><div class="footer-links"><h2>About Us</h2><a href="/about-us/">Our Story</a><a href="/jewellery-care/">Jewellery Care</a><a href="/contact/">Contact Us</a></div><div class="footer-links"><h2>Your JOHE</h2><a href="/my-account/">My Account</a><a href="/order-tracking/">Track Your Order</a><a href="/wishlist/">Wishlist</a><a href="/faq/">FAQs</a><a href="/blog/">The JOHE Journal</a></div></div><div class="bound footer-bottom"><span>© ${new Date().getFullYear()} JOHE. All rights reserved.<br>Storefront design preview · Catalog snapshot, 17 November 2026</span><a href="/shop/">Crafted in silver. Chosen by you.</a><span>INDIA / INR ₹</span></div>`;
 }
+
+function quickAttributes(p) {
+  return p.attributes.filter(a => a.options.length && (a.variation || /siz|colou?r/i.test(a.name)));
+}
+function quickButton(p, cls = "quick-add") {
+  const enabled = p.stock && p.purchasable;
+  return `<button type="button" class="${cls}" data-quick-add="${p.id}" ${enabled ? "" : "disabled"}>${enabled ? "Add to Cart" : "Out of Stock"} ${icon("bag")}</button>`;
+}
+function quickMarkup(p) {
+  return `<div class="quick-preview">${image(p)}<div><h3>${esc(p.name)}</h3><p id="quick-price">${money(p.price)}</p></div></div><form id="quick-form" data-id="${p.id}">${quickAttributes(p).map((a,i) => `<fieldset class="variant-group"><legend>Choose ${esc(a.name)}</legend><div class="options">${a.options.map(v => `<label class="option"><input type="radio" required name="quick-${i}" data-index="${i}" value="${esc(v)}"><span>${/colou?r/i.test(a.name) ? `<i class="colour-swatch" style="--swatch:${COLOUR_SWATCHES[v.toLowerCase()] || "#b8b4ad"}"></i> ` : ""}${esc(v)}</span></label>`).join("")}</div></fieldset>`).join("")}<p id="quick-status" role="status" class="preview-note"></p><button class="button full" type="submit" disabled>Add to Cart ${icon("bag")}</button></form>`;
+}
+function quickSelection(form) {
+  const p = getProduct(form.dataset.id), attrs = quickAttributes(p);
+  const selected = [...form.querySelectorAll("input:checked")].map(i => ({index:Number(i.dataset.index), value:i.value}));
+  const matches = (v, choices) => choices.every(s => !attrs[s.index].variation || v.attributes.some(a => a.name.toLowerCase() === attrs[s.index].name.toLowerCase() && a.value.toLowerCase() === s.value.toLowerCase()));
+  const available = (p.variations || []).filter(v => availableVariation(VARIATIONS[v.id]));
+  const complete = selected.length === attrs.length;
+  const variation = p.type === "variable" ? available.find(v => matches(v, selected)) : null;
+  return {p, attrs, selected, available, matches, variation, complete, enabled: complete && p.stock && p.purchasable && (p.type !== "variable" || !!variation)};
+}
+function updateQuick(form) {
+  const s = quickSelection(form);
+  for (const input of form.querySelectorAll("input")) {
+    const index = Number(input.dataset.index);
+    const choices = [...s.selected.filter(x => x.index !== index), {index, value:input.value}];
+    input.disabled = s.p.type === "variable" && !s.available.some(v => s.matches(v, choices));
+  }
+  form.querySelector("button[type=submit]").disabled = !s.enabled;
+  $("#quick-price").textContent = money(s.enabled && s.variation ? VARIATIONS[s.variation.id].price : s.p.price);
+  $("#quick-status").textContent = s.enabled ? "Your selection is in stock." : s.complete ? "This combination is unavailable." : "Choose your options to continue.";
+}
+
 function productCard(p) {
-  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}${p.type === "simple" && !p.attributes.some((a) => a.variation || (/siz|colou?r/i.test(a.name) && a.options.length > 1)) && p.stock && p.purchasable ? `<button class="quick-add" data-quick-add="${p.id}">Add to Cart ${icon("bag")}</button>` : ""}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a>${colourSwatches(p)}<p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
+  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}${quickButton(p)}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a>${colourSwatches(p)}<p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
     p.attributes.some((a) => a.variation)
       ? `<p class="product-options">${p.attributes
           .filter((a) => a.variation)
@@ -651,7 +683,7 @@ function updateVariation() {
   mobileButton.disabled = !p.stock || !p.purchasable || (complete && !enabled);
   mobileButton.innerHTML = `${enabled ? "Add to Bag" : complete ? "Unavailable" : purchasePrompt(p)} ${icon("arrow")}`;
 }
-function addToBag(p, variation = null) {
+function addToBag(p, variation = null, extra = []) {
   if (!p.stock || !p.purchasable) {
     toast("This piece is currently unavailable.");
     return;
@@ -663,7 +695,8 @@ function addToBag(p, variation = null) {
     toast("Please choose an available option.");
     return;
   }
-  const key = variation?.id || p.id;
+  const baseKey = variation?.id || p.id;
+  const key = extra.length ? `${baseKey}:${encodeURIComponent(JSON.stringify(extra))}` : baseKey;
   let line = state.bag.find((l) => l.key === key);
   if (line) {
     if (line.qty + state.qty > 20) {
@@ -677,8 +710,7 @@ function addToBag(p, variation = null) {
       id: p.id,
       variation: variation?.id || null,
       option:
-        variation?.attributes.map((a) => `${a.name}: ${a.value}`).join(" · ") ||
-        "",
+        [...(variation?.attributes || []), ...extra].map(a => `${a.name}: ${a.value}`).join(" · "),
       qty: state.qty,
     });
   save("bag", state.bag);
@@ -709,7 +741,7 @@ function bagLines() {
   return `<ul class="bag-list">${state.bag
     .map((l) => {
       const p = getProduct(l.id);
-      return `<li class="bag-line"> <a href="${p.path}">${image(p)}</a><div><a href="${p.path}"><h3>${esc(p.name)}</h3></a><p class="line-option">${esc(l.option || "925 Sterling Silver")}</p><div class="quantity"><button data-qty="${l.key}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><output>${l.qty}</output><button data-qty="${l.key}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity">+</button></div><button class="remove" data-remove="${l.key}">Remove</button></div><p class="line-price">${money(linePrice(l) * l.qty)}</p></li>`;
+      return `<li class="bag-line"> <a href="${p.path}">${image(p)}</a><div><a href="${p.path}"><h3>${esc(p.name)}</h3></a><p class="line-option">${esc(l.option || "925 Sterling Silver")}</p><div class="quantity"><button data-qty="${esc(l.key)}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><output>${l.qty}</output><button data-qty="${esc(l.key)}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity">+</button></div><button class="remove" data-remove="${esc(l.key)}">Remove</button></div><p class="line-price">${money(linePrice(l) * l.qty)}</p></li>`;
     })
     .join("")}</ul>`;
 }
@@ -1017,6 +1049,7 @@ function openDrawer(kind, payload) {
   currentDrawer = kind;
   const titles = {
     bag: "Your Bag",
+    quick: "Choose your options",
     search: "Find your silver.",
     menu: "Explore JOHE",
     size: "Size Guide",
@@ -1032,6 +1065,7 @@ function openDrawer(kind, payload) {
           "Your bag is waiting.",
           "Find a little silver that feels like you.",
         );
+  if (kind === "quick") { d.innerHTML = quickMarkup(payload); updateQuick($("#quick-form")); }
   if (kind === "menu")
     d.innerHTML = `<nav class="mobile-menu" aria-label="Mobile navigation"><a href="/">Home</a><a href="/product-category/diwali-edit/">Diwali Edit</a><a href="/product-category/new-arrivals/">New Arrivals</a><details><summary>Women</summary><a href="/product-category/women/">Shop all Women</a>${navChildren("women", true)}</details><details><summary>Men</summary><a href="/product-category/men/">Shop all Men</a>${navChildren("men", true)}</details><a href="/shop/">Shop All</a><a href="/about-us/">About Us</a><a href="/contact/">Contact</a></nav><div class="mobile-menu-footer"><a href="/my-account/">My Account</a><a href="/wishlist/">Wishlist (${state.wishlist.length})</a><a href="/order-tracking/">Track an order</a></div><p class="eyebrow" style="text-align:center;color:var(--brand);margin-top:40px">✧ &nbsp; 925 Sterling Silver</p>`;
   if (kind === "search") {
@@ -1065,7 +1099,7 @@ function updateSearch(q) {
       .slice(0, 6)
       .map(
         (p) =>
-          `<a class="search-item" href="${p.path}">${image(p)}<div><h3>${esc(p.name)}</h3><p>${money(p.price)}</p></div>${icon("arrow")}</a>`,
+          `<div><a class="search-item" href="${p.path}">${image(p)}<div><h3>${esc(p.name)}</h3><p>${money(p.price)}</p></div>${icon("arrow")}</a>${quickButton(p, "button outline full search-quick")}</div>`,
       )
       .join(
         "",
@@ -1167,7 +1201,11 @@ document.addEventListener("click", (e) => {
   }
   if (target.hasAttribute("data-quick-add")) {
     state.qty = 1;
-    addToBag(getProduct(target.dataset.quickAdd));
+    const p = getProduct(target.dataset.quickAdd);
+    if (p && p.stock && p.purchasable) {
+      if (p.type === "variable" || quickAttributes(p).length) openDrawer("quick", p);
+      else addToBag(p);
+    }
   }
   if (target.hasAttribute("data-wish")) toggleWish(target.dataset.wish);
   if (target.hasAttribute("data-gallery")) {
@@ -1201,13 +1239,13 @@ document.addEventListener("click", (e) => {
   }
   if (target.hasAttribute("data-remove")) {
     state.bag = state.bag.filter(
-      (l) => l.key !== Number(target.dataset.remove),
+      (l) => String(l.key) !== target.dataset.remove,
     );
     refreshBag();
     toast("Piece removed from your bag.");
   }
   if (target.hasAttribute("data-qty")) {
-    const line = state.bag.find((l) => l.key === Number(target.dataset.qty));
+    const line = state.bag.find((l) => String(l.key) === target.dataset.qty);
     if (line) {
       line.qty = Math.min(20, line.qty + Number(target.dataset.delta));
       state.bag = state.bag.filter((l) => l.qty > 0);
@@ -1275,6 +1313,7 @@ document.addEventListener("change", (e) => {
     summary.querySelector("[data-packaging-fee]").style.display = amounts.packaging ? "" : "none";
     summary.querySelector("[data-order-total]").textContent = money(amounts.total);
   }
+  if (t.matches("#quick-form input")) updateQuick(t.form);
   if (t.matches("#product-form input[type=radio]")) updateVariation();
   if (t.id === "sort-products") {
     state.filter.sort = t.value;
@@ -1298,6 +1337,14 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("submit", (e) => {
   const form = e.target;
+  if (form.id === "quick-form") {
+    e.preventDefault();
+    const s = quickSelection(form);
+    if (!s.enabled || !form.reportValidity()) return;
+    state.qty = 1;
+    addToBag(s.p, s.variation, s.selected.filter(x => !s.attrs[x.index].variation || s.p.type !== "variable").map(x => ({name:s.attrs[x.index].name,value:x.value})));
+    return;
+  }
   if (
     !form.matches(
       "#delivery-form,#review-form,#product-form,[data-coupon-form],#checkout-form,#account-form,#reset-form,#tracking-form,#contact-form,#address-form,#profile-form,#search-form",
