@@ -537,6 +537,7 @@ function updateResults() {
   state.limit = 24;
   const arr = filteredProducts();
   $("#catalog-results").innerHTML = catalogResults(arr);
+  initScrollReveal();
   $(".results-count").textContent = `${arr.length} pieces`;
 }
 function productCopy(p) {
@@ -934,6 +935,37 @@ function legacy(title, text) {
 function notFound() {
   return `${breadcrumbs([["Page not found"]])}<section class="bound page-section">${empty("A little off the beaten path.", "We couldn’t find that page. Let’s find a piece you’ll love instead.", "search")}</section>`;
 }
+let revealObserver;
+function initScrollReveal() {
+  revealObserver?.disconnect();
+  const nodes = $("#main .section-head, #main .category-card, #main .product-card, #main .gift-card, #main .editorial-copy, #main .story-card, #main .journal-card, #main .about-split, #main .packaging-section");
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    nodes.forEach(node => node.removeAttribute("data-johe-reveal"));
+    return;
+  }
+  revealObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.dataset.joheReveal = "visible";
+      revealObserver.unobserve(entry.target);
+    }
+  }, { threshold: 0.08 });
+  nodes.forEach((node, i) => {
+    if (node.dataset.joheReveal === "visible") return;
+    const rect = node.getBoundingClientRect();
+    if (rect.top < innerHeight && rect.bottom > 0) {
+      node.removeAttribute("data-johe-reveal");
+      return;
+    }
+    if (rect.bottom <= 0) {
+      node.removeAttribute("data-johe-reveal");
+      return;
+    }
+    node.style.setProperty("--reveal-delay", Math.min(i % 4, 3) * 55 + "ms");
+    node.dataset.joheReveal = "pending";
+    revealObserver.observe(node);
+  });
+}
 function render() {
   activeProduct = null;
   document.body.classList.remove("has-mobile-purchase");
@@ -1022,6 +1054,7 @@ function render() {
     );
   } else html = notFound();
   $("#main").innerHTML = html;
+  initScrollReveal();
   watchReviewList();
   startCategorySlider();
   startHeroRotation();
@@ -1300,6 +1333,7 @@ document.addEventListener("click", (e) => {
   if (target.hasAttribute("data-load-more")) {
     state.limit += 24;
     $("#catalog-results").innerHTML = catalogResults(filteredProducts());
+    initScrollReveal();
   }
   if (target.hasAttribute("data-logout")) {
     state.account = null;
