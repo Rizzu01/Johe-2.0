@@ -238,8 +238,8 @@ function productCard(p) {
 }
 const curated = (slugs) => slugs.map(bySlug).filter(Boolean);
 const GIFT_EDITS = [
-  { key: "under-2000", title: "Under ₹2,000", min: 0, max: 2000 },
-  { key: "under-4000", title: "Under ₹4,000", min: 0, max: 4000 },
+  { key: "under-2000", title: "Under ₹2,000", min: 850, max: 2000 },
+  { key: "under-4000", title: "Under ₹4,000", min: 850, max: 4000 },
   { key: "luxury", title: "Luxury Products", min: 4000, max: Infinity },
 ];
 function giftingSection() {
@@ -428,7 +428,7 @@ function filteredProducts() {
         .includes(q.toLowerCase()),
     );
   const gift = GIFT_EDITS.find((edit) => edit.key === new URLSearchParams(location.search).get("gift"));
-  if (gift) arr = arr.filter((p) => p.price >= gift.min && p.price < gift.max);
+  if (gift) arr = arr.filter((p) => p.price >= gift.min && p.price <= gift.max);
   const category = SHOP_CATEGORIES.find((item) => item.key === new URLSearchParams(location.search).get("category"));
   if (category) arr = arr.filter((p) => belongsToCategory(p, category));
   if (f.categories?.length) arr = arr.filter((p) => SHOP_CATEGORIES.some((item) => f.categories.includes(item.key) && belongsToCategory(p, item)));
@@ -477,6 +477,10 @@ function filterOptions(title, group, values) {
 }
 function filtersMarkup(prefix = "") {
   const f = state.filter;
+  const gift = GIFT_EDITS.find(edit => edit.key === new URLSearchParams(location.search).get("gift"));
+  const minPrice = gift?.min ?? 850;
+  const maxPrice = gift && Number.isFinite(gift.max) ? gift.max : gift ? Math.max(minPrice, ...PRODUCTS.map(p => Number(p.price)).filter(Number.isFinite)) : 38000;
+  const selectedMax = Math.min(maxPrice, Math.max(minPrice, f.max ?? maxPrice));
   const options = (group) => [...new Set(PRODUCTS.flatMap((p) =>
     p.attributes.filter((a) => ATTRIBUTE_GROUPS[group].test(a.name)).flatMap((a) => a.options),
   ))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
@@ -484,7 +488,7 @@ function filtersMarkup(prefix = "") {
   const categoryOptions = SHOP_CATEGORIES.map((category) => `<label><input type="checkbox" name="filter-category" value="${category.key}" ${(f.categories || []).includes(category.key) ? "checked" : ""}>${category.name}</label>`).join("");
   return `<aside class="filters" aria-label="Product filters">${new URLSearchParams(location.search).get("category") || currentCollection().kind === "category" ? "" : `<details open><summary>Category</summary>${categoryOptions}</details>`}
   <details open><summary>Gender</summary>${[["Women", "women"], ["Men", "men"], ["Unisex", "unisex"]].map(([name, value]) => `<label><input type="checkbox" name="filter-gender" value="${value}" ${f.genders?.includes(value) ? "checked" : ""}>${name}</label>`).join("")}</details>
-  <details open><summary>Price</summary><label class="sr-only" for="price-filter">Maximum price</label><input type="range" id="price-filter" min="850" max="38000" step="50" value="${f.max || 38000}"><div class="filter-range"><span>₹850</span><output id="price-value">${money(f.max || 38000)}</output></div></details>
+  <details open><summary>Price</summary><label class="sr-only" for="price-filter">Maximum price</label><input type="range" id="price-filter" min="${minPrice}" max="${maxPrice}" step="1" value="${selectedMax}"><div class="filter-range"><span>${money(minPrice)}</span><output id="price-value">${money(selectedMax)}</output></div></details>
   ${filterOptions("Size", "sizes", options("sizes"))}
   ${filterOptions("Colour", "colours", options("colours"))}
   ${filterOptions("Finish", "finishes", finishes)}
