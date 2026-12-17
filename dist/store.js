@@ -1534,7 +1534,7 @@ function showNewsletter() {
   const title = $("#newsletter-title");
   dialog.querySelector(".newsletter-close").addEventListener("click", () => dialog.close());
   dialog.querySelector("[data-newsletter-finish]").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => $("#header .wordmark")?.focus(), { once: true });
+  dialog.addEventListener("close", () => $("#main")?.focus({ preventScroll: true }), { once: true });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
