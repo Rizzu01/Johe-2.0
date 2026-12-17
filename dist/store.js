@@ -83,7 +83,7 @@ const state = {
   gift: { message: "", packaging: false },
   filter: {},
   limit: 24,
-  sidebar: true,
+  sidebar: false,
 };
 const drawer = $("#drawer");
 let returnFocus,
@@ -434,7 +434,7 @@ function filteredProducts() {
   if (f.categories?.length) arr = arr.filter((p) => SHOP_CATEGORIES.some((item) => f.categories.includes(item.key) && belongsToCategory(p, item)));
   if (f.genders?.length) arr = arr.filter((p) => f.genders.some((gender) => productGenders(p).includes(gender)));
   if (f.availability?.length === 1) arr = arr.filter((p) => f.availability[0] === "in-stock" ? p.stock : !p.stock);
-  if (f.max) arr = arr.filter((p) => p.price <= Number(f.max));
+  if (f.max != null) arr = arr.filter((p) => Number(p.price) <= Number(f.max));
   if (f.sizes?.length || f.colours?.length || f.finishes?.length) {
     arr = arr.filter((p) => {
       const attributes = p.attributes.some((a) => /polish|finish/i.test(a.name))
@@ -455,8 +455,8 @@ function filteredProducts() {
     });
   }
   const order = f.sort || new URLSearchParams(location.search).get("orderby");
-  if (order === "price") arr.sort((a, b) => a.price - b.price);
-  if (order === "price-desc") arr.sort((a, b) => b.price - a.price);
+  if (order === "price") arr.sort((a, b) => Number(a.price) - Number(b.price));
+  if (order === "price-desc") arr.sort((a, b) => Number(b.price) - Number(a.price));
   if (order === "date" || !order || order === "featured") arr.sort((a, b) => (a.newestRank ?? Number.MAX_SAFE_INTEGER) - (b.newestRank ?? Number.MAX_SAFE_INTEGER));
   if (order === "popularity") arr.sort((a, b) => (a.bestsellingRank ?? Number.MAX_SAFE_INTEGER) - (b.bestsellingRank ?? Number.MAX_SAFE_INTEGER));
   return arr;
@@ -1040,6 +1040,7 @@ function navigate(url) {
   if ($("#lightbox").open) $("#lightbox").close();
   if (location.pathname !== u.pathname || location.search !== u.search) {
     state.filter = {};
+    state.sidebar = false;
     state.limit = 24;
     state.qty = 1;
   }
@@ -1292,7 +1293,10 @@ document.addEventListener("click", (e) => {
       window.scrollTo(0, y);
     }
   }
-  if (target.hasAttribute("data-apply-filters")) drawer.close();
+  if (target.hasAttribute("data-apply-filters")) {
+    if (drawer.open) drawer.close();
+    else updateResults();
+  }
   if (target.hasAttribute("data-load-more")) {
     state.limit += 24;
     $("#catalog-results").innerHTML = catalogResults(filteredProducts());
@@ -1334,9 +1338,9 @@ document.addEventListener("input", (e) => {
   if (e.target.matches("[data-gift-message]")) state.gift.message = e.target.value.slice(0, 100);
   if (e.target.id === "search-input") updateSearch(e.target.value);
   if (e.target.id.endsWith("price-filter")) {
-    e.target.closest(".filters").querySelector("output").textContent = money(
-      e.target.value,
-    );
+    e.target.closest(".filters").querySelector("output").textContent = money(e.target.value);
+    state.filter.max = Number(e.target.value);
+    if (!(drawer.open && currentDrawer === "filters")) updateResults();
   }
 });
 document.addEventListener("submit", (e) => {
@@ -1524,6 +1528,7 @@ document.addEventListener("click", (e) => {
 window.addEventListener("popstate", () => {
   if (drawer.open) drawer.close();
   state.filter = {};
+  state.sidebar = false;
   state.limit = 24;
   render();
 });
