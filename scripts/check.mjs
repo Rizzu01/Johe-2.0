@@ -76,12 +76,35 @@ function pass(s) {
   console.log("PASS", s);
   checks++;
 }
+assert(q("#newsletter").open);
+assert.equal(q("#newsletter-title").textContent, "Step Into Johe");
+assert.equal(q("#newsletter-form button").textContent, "Subscribe Newsletter");
+assert.equal(q("#newsletter-email").checkValidity(), false);
+q("#newsletter-email").value = "newsletter@example.com";
+submit("#newsletter-form");
+assert.equal(q("#newsletter-form").hidden, true);
+assert.equal(q("#newsletter-reward").hidden, false);
+assert.equal(q("#newsletter-code").textContent, "JOHE5");
+assert.equal(q("#newsletter-email").value, "");
+assert.equal(w.sessionStorage.getItem("johe-newsletter-shown"), "true");
+click("[data-newsletter-finish]");
+assert.equal(q("#newsletter").open, false);
+assert.equal(q("#header .wordmark img").getAttribute("src"), "/assets/johe-logo.webp");
+assert.equal(q("#footer .wordmark img").getAttribute("src"), "/assets/johe-logo.webp");
+assert.equal(q('link[rel="icon"]').getAttribute("href"), "/assets/johe-logo.webp");
+assert.equal(q(".hero-rotation"), null);
+pass("JOHE logos and newsletter signup with local preview code reveal");
 const config = JSON.parse(readFileSync(root + "/vercel.json", "utf8"));
 const rewrite = new RegExp("^" + config.rewrites[0].source + "$");
+const heroImagePaths = [
+  "/assets/hero-2.webp",
+  "/assets/hero-crystal-frame.webp",
+  "/assets/hero-flutter-bloom.webp",
+];
 for (const path of [
   "/style.css",
   "/store.js",
-  "/assets/hero.webp",
+  ...heroImagePaths,
   "/catalog.js",
   "/variations.js",
   "/content.js",
@@ -98,6 +121,9 @@ for (const p of catalog.products) {
   for (const v of p.variations) assert(w.SEREVA_VARIATIONS[v.id]);
 }
 assert.equal(q("h1").textContent, "A little silver.A lot of you.");
+assert.deepEqual(qa(".hero-photo").map((photo) => photo.getAttribute("src")), heroImagePaths);
+assert.equal(q(".hero-photo.is-active").getAttribute("src"), heroImagePaths[0]);
+assert(heroImagePaths.every((path) => existsSync(root + "/dist" + path)));
 assert.equal(qa('.category-card:not([data-carousel-copy])').length, 6);
 assert.equal(qa('[data-carousel-copy]').length, 6);
 assert.equal(q('.category-card[href="/shop/?category=brooches"]').textContent.trim(), "Brooches");
@@ -324,9 +350,9 @@ assert(q("#main").textContent.includes("Subtotal"));
 q("#coupon-code").value = "WRONG";
 submit("#coupon-form");
 assert(q("#coupon-message").textContent.includes("not valid"));
-q("#coupon-code").value = "SEREVA10";
+q("#coupon-code").value = "JOHE5";
 submit("#coupon-form");
-assert(q("#main").textContent.includes("Preview code SEREVA10"));
+assert(q("#main").textContent.includes("Preview code JOHE5"));
 pass("Bag quantity updates, valid and invalid coupon states");
 go("/checkout/");
 assert(q("#checkout-form").textContent.includes("Free Shipping across India"));
@@ -342,7 +368,9 @@ submit("#checkout-form");
 assert(w.location.pathname.includes("order-received"));
 assert(q("h1").textContent.includes("A little silver"));
 const order = JSON.parse(w.localStorage.getItem("sereva-v2-orders"))[0];
-assert(order.id.startsWith("SRE-PREVIEW-"));
+assert(order.id.startsWith("JOHE-PREVIEW-"));
+const orderSubtotal = order.lines.reduce((total, line) => total + line.qty * line.price, 0);
+assert.equal(order.total, orderSubtotal - Math.round(orderSubtotal * 0.05));
 assert(!("email" in order));
 assert(!("address" in order));
 assert.equal(JSON.parse(w.localStorage.getItem("sereva-v2-bag")).length, 0);
@@ -607,7 +635,7 @@ pass("Review scrolling starts after two reviews and resizes to fit their heights
 // Client review scenarios from the supplied document.
 go("/");
 assert(q("h2").textContent.includes("Shop by Category"));
-assert(qa("h2").some((el) => el.textContent === "The Johé Favourites"));
+assert(qa("h2").some((el) => el.textContent === "The JOHE Favourites"));
 const homeCards = qa('.category-card:not([data-carousel-copy])');
 assert.deepEqual(homeCards.map((card) => new URL(card.href).searchParams.get("category")), ["rings", "earrings", "bracelets", "pendants", "chains", "brooches"]);
 assert(homeCards.some((card) => card.textContent.includes("Pendants & Sets")));
@@ -681,9 +709,13 @@ simpleQuickAdd.click();
 assert(q("#drawer").open);
 assert(q("#drawer-body").textContent.includes("Free shipping included"));
 assert.equal(q('#drawer-body a[href="/cart/"]'), null);
+q("#drawer-coupon-code").value = "JOHE5";
+submit("#drawer-coupon-form");
+assert(q("#drawer-coupon-message").textContent.includes("first order only"));
 q("#drawer-coupon-code").value = "SEREVA10";
 submit("#drawer-coupon-form");
-assert(q("#drawer-body").textContent.includes("Preview code SEREVA10"));
+assert(q("#drawer-body").textContent.includes("Preview code JOHE10"));
+assert.equal(q("#drawer-gift-message").maxLength, 100);
 const giftMessage = "A gift just for you. <script>sample</script>";
 q("#drawer-gift-message").value = giftMessage;
 q("#drawer-gift-message").dispatchEvent(new w.Event("input", { bubbles: true }));
@@ -696,6 +728,8 @@ assert.equal(q(".gift-options script"), null);
 submit("#checkout-form");
 const giftOrder = JSON.parse(w.localStorage.getItem("sereva-v2-orders"))[0];
 assert(giftOrder.giftPackagingRequested);
+assert.equal(giftOrder.giftPackagingFee, 99);
+assert.equal(giftOrder.total, quickProduct.price - Math.round(quickProduct.price * 0.1) + 99);
 assert(giftOrder.giftMessageRequested);
 assert(!w.localStorage.getItem("sereva-v2-orders").includes(giftMessage));
 go("/shop/");

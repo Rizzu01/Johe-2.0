@@ -163,7 +163,7 @@ function header() {
   $("#header").classList.toggle("is-compact", window.scrollY > 60);
   const c = state.bag.reduce((s, l) => s + l.qty, 0);
   $("#header").innerHTML =
-    `<div class="masthead bound"><button class="mobile-toggle icon-button" data-open="menu" aria-label="Open navigation">${icon("menu")}</button><button class="header-search" data-open="search">${icon("search")}<span>Find your silver</span></button><a class="wordmark" href="/" aria-label="Sereva home">SEREVA<span>THE FEELING IS YOURS</span></a><div class="header-actions"><button class="icon-button mobile-search" data-open="search" aria-label="Search jewellery">${icon("search")}</button><a class="icon-button account-icon" href="/my-account/" aria-label="My account">${icon("person")}</a><a class="icon-button header-wishlist" href="/wishlist/" aria-label="Wishlist, ${state.wishlist.length} saved pieces">${icon("heart")}${state.wishlist.length ? `<span class="count">${state.wishlist.length}</span>` : ""}</a><button class="icon-button" data-open="bag" aria-label="Shopping bag, ${c} items">${icon("bag")}<span class="count" id="bag-count">${c}</span></button></div></div><nav class="main-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/product-category/diwali-edit/">Diwali Edit</a><div class="mega"><button class="mega-toggle" aria-expanded="false" aria-controls="mega-menu">Store ${icon("down")}</button><div class="mega-menu" id="mega-menu" hidden><div><h3>The silver edit</h3><a href="/product-category/new-arrivals/">New Arrivals</a><a href="/shop/">Shop all products ${icon("arrow")}</a></div><div><h3><a href="/product-category/men/">Men</a></h3>${navChildren("men")}</div><div><h3><a href="/product-category/women/">Women</a></h3>${navChildren("women")}</div></div></div><a href="/about-us/">About Us</a><a href="/contact/">Contact</a></nav>`;
+    `<div class="masthead bound"><button class="mobile-toggle icon-button" data-open="menu" aria-label="Open navigation">${icon("menu")}</button><button class="header-search" data-open="search">${icon("search")}<span>Find your silver</span></button><a class="wordmark" href="/" aria-label="JOHE home"><img src="/assets/johe-logo.webp" alt="" width="426" height="396"></a><div class="header-actions"><button class="icon-button mobile-search" data-open="search" aria-label="Search jewellery">${icon("search")}</button><a class="icon-button account-icon" href="/my-account/" aria-label="My account">${icon("person")}</a><a class="icon-button header-wishlist" href="/wishlist/" aria-label="Wishlist, ${state.wishlist.length} saved pieces">${icon("heart")}${state.wishlist.length ? `<span class="count">${state.wishlist.length}</span>` : ""}</a><button class="icon-button" data-open="bag" aria-label="Shopping bag, ${c} items">${icon("bag")}<span class="count" id="bag-count">${c}</span></button></div></div><nav class="main-nav" aria-label="Main navigation"><a href="/">Home</a><a href="/product-category/diwali-edit/">Diwali Edit</a><div class="mega"><button class="mega-toggle" aria-expanded="false" aria-controls="mega-menu">Store ${icon("down")}</button><div class="mega-menu" id="mega-menu" hidden><div><h3>The silver edit</h3><a href="/product-category/new-arrivals/">New Arrivals</a><a href="/shop/">Shop all products ${icon("arrow")}</a></div><div><h3><a href="/product-category/men/">Men</a></h3>${navChildren("men")}</div><div><h3><a href="/product-category/women/">Women</a></h3>${navChildren("women")}</div></div></div><a href="/about-us/">About Us</a><a href="/contact/">Contact</a></nav>`;
 }
 const MENU = {
   men: [
@@ -190,10 +190,42 @@ function navChildren(g, mobile = false) {
 }
 function footer() {
   $("#footer").innerHTML =
-    `<div class="bound footer-grid"><div class="footer-about"><a href="/" class="wordmark">SEREVA<span>925 STERLING SILVER</span></a></div><div class="footer-links"><h2>Information</h2><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-returns/">Refund Policy</a><a href="/term-and-conditions/">Terms & Conditions</a></div><div class="footer-links"><h2>About Us</h2><a href="/about-us/">Our Story</a><a href="/jewellery-care/">Jewellery Care</a><a href="/contact/">Contact Us</a></div><div class="footer-links"><h2>Your Sereva</h2><a href="/my-account/">My Account</a><a href="/order-tracking/">Track Your Order</a><a href="/wishlist/">Wishlist</a><a href="/faq/">FAQs</a><a href="/blog/">The Sereva Journal</a></div></div><div class="bound footer-bottom"><span>© ${new Date().getFullYear()} Sereva. All rights reserved.<br>Storefront design preview · Catalog snapshot, 17 November 2026</span><a href="/shop/">Crafted in silver. Chosen by you.</a><span>INDIA / INR ₹</span></div>`;
+    `<div class="bound footer-grid"><div class="footer-about"><a href="/" class="wordmark" aria-label="JOHE home"><img src="/assets/johe-logo.webp" alt="" width="426" height="396"><span>925 STERLING SILVER</span></a></div><div class="footer-links"><h2>Information</h2><a href="/privacy-policy/">Privacy Policy</a><a href="/refund-returns/">Refund Policy</a><a href="/term-and-conditions/">Terms & Conditions</a></div><div class="footer-links"><h2>About Us</h2><a href="/about-us/">Our Story</a><a href="/jewellery-care/">Jewellery Care</a><a href="/contact/">Contact Us</a></div><div class="footer-links"><h2>Your JOHE</h2><a href="/my-account/">My Account</a><a href="/order-tracking/">Track Your Order</a><a href="/wishlist/">Wishlist</a><a href="/faq/">FAQs</a><a href="/blog/">The JOHE Journal</a></div></div><div class="bound footer-bottom"><span>© ${new Date().getFullYear()} JOHE. All rights reserved.<br>Storefront design preview · Catalog snapshot, 17 November 2026</span><a href="/shop/">Crafted in silver. Chosen by you.</a><span>INDIA / INR ₹</span></div>`;
 }
+
+function quickAttributes(p) {
+  return p.attributes.filter(a => a.options.length && (a.variation || /siz|colou?r/i.test(a.name)));
+}
+function quickButton(p, cls = "quick-add") {
+  const enabled = p.stock && p.purchasable;
+  return `<button type="button" class="${cls}" data-quick-add="${p.id}" ${enabled ? "" : "disabled"}>${enabled ? "Add to Cart" : "Out of Stock"} ${icon("bag")}</button>`;
+}
+function quickMarkup(p) {
+  return `<div class="quick-preview">${image(p)}<div><h3>${esc(p.name)}</h3><p id="quick-price">${money(p.price)}</p></div></div><form id="quick-form" data-id="${p.id}">${quickAttributes(p).map((a,i) => `<fieldset class="variant-group"><legend>Choose ${esc(a.name)}</legend><div class="options">${a.options.map(v => `<label class="option"><input type="radio" required name="quick-${i}" data-index="${i}" value="${esc(v)}"><span>${/colou?r/i.test(a.name) ? `<i class="colour-swatch" style="--swatch:${COLOUR_SWATCHES[v.toLowerCase()] || "#b8b4ad"}"></i> ` : ""}${esc(v)}</span></label>`).join("")}</div></fieldset>`).join("")}<p id="quick-status" role="status" class="preview-note"></p><button class="button full" type="submit" disabled>Add to Cart ${icon("bag")}</button></form>`;
+}
+function quickSelection(form) {
+  const p = getProduct(form.dataset.id), attrs = quickAttributes(p);
+  const selected = [...form.querySelectorAll("input:checked")].map(i => ({index:Number(i.dataset.index), value:i.value}));
+  const matches = (v, choices) => choices.every(s => !attrs[s.index].variation || v.attributes.some(a => a.name.toLowerCase() === attrs[s.index].name.toLowerCase() && a.value.toLowerCase() === s.value.toLowerCase()));
+  const available = (p.variations || []).filter(v => availableVariation(VARIATIONS[v.id]));
+  const complete = selected.length === attrs.length;
+  const variation = p.type === "variable" ? available.find(v => matches(v, selected)) : null;
+  return {p, attrs, selected, available, matches, variation, complete, enabled: complete && p.stock && p.purchasable && (p.type !== "variable" || !!variation)};
+}
+function updateQuick(form) {
+  const s = quickSelection(form);
+  for (const input of form.querySelectorAll("input")) {
+    const index = Number(input.dataset.index);
+    const choices = [...s.selected.filter(x => x.index !== index), {index, value:input.value}];
+    input.disabled = s.p.type === "variable" && !s.available.some(v => s.matches(v, choices));
+  }
+  form.querySelector("button[type=submit]").disabled = !s.enabled;
+  $("#quick-price").textContent = money(s.enabled && s.variation ? VARIATIONS[s.variation.id].price : s.p.price);
+  $("#quick-status").textContent = s.enabled ? "Your selection is in stock." : s.complete ? "This combination is unavailable." : "Choose your options to continue.";
+}
+
 function productCard(p) {
-  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}${p.type === "simple" && !p.attributes.some((a) => a.variation || (/siz|colou?r/i.test(a.name) && a.options.length > 1)) && p.stock && p.purchasable ? `<button class="quick-add" data-quick-add="${p.id}">Add to Cart ${icon("bag")}</button>` : ""}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a>${colourSwatches(p)}<p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
+  return `<article class="product-card"><div class="product-photo"><a href="${p.path}" aria-label="View ${esc(p.name)}">${image(p)}</a><button class="icon-button product-fav" data-wish="${p.id}" aria-pressed="${state.wishlist.includes(p.id)}" aria-label="${state.wishlist.includes(p.id) ? "Remove" : "Save"} ${esc(p.name)} ${state.wishlist.includes(p.id) ? "from" : "to"} wishlist">${icon("heart")}</button>${!p.stock ? '<span class="pill product-badge">Out of stock</span>' : p.categories.includes("new-arrivals") ? '<span class="pill product-badge">New arrival</span>' : ""}${quickButton(p)}</div><div class="product-info"><p class="product-category">${esc(categoryName(p))}</p><a href="${p.path}" class="product-title">${esc(p.name)}</a>${colourSwatches(p)}<p class="product-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p>${
     p.attributes.some((a) => a.variation)
       ? `<p class="product-options">${p.attributes
           .filter((a) => a.variation)
@@ -271,6 +303,52 @@ function startCategorySlider() {
     window.removeEventListener("pointercancel", releaseTouch);
   };
 }
+const HERO_SLIDES = [
+  { image: "/assets/hero-2.webp", alt: "Portrait featuring an Aurelle pavé earring and Atlas ring", width: 1672, height: 941 },
+  { image: "/assets/hero-crystal-frame.webp", alt: "Portrait featuring a rectangular Crystal Frame Hoop earring", width: 1671, height: 941 },
+  { image: "/assets/hero-flutter-bloom.webp", alt: "Portrait featuring the pink butterfly pendant and matching stud from the Flutter Bloom Pendant Set", width: 1672, height: 941 },
+];
+function heroSection() {
+  return `<section class="hero">
+    ${HERO_SLIDES.map((slide, index) => `<img class="hero-photo${index === 0 ? " is-active" : ""}" src="${slide.image}" alt="${slide.alt}" width="${slide.width}" height="${slide.height}" ${index === 0 ? 'fetchpriority="high"' : 'fetchpriority="low" decoding="async" aria-hidden="true"'}>`).join("")}
+    <div class="hero-content bound">
+      <p class="eyebrow">925 Sterling Silver · The everyday edit</p>
+      <h1>A little silver.<br><em>A lot of you.</em></h1>
+      <div class="hero-actions">
+        <a href="/product-category/women/" class="button light">Shop Women ${icon("arrow")}</a>
+        <a href="/product-category/men/" class="button ghost-light">Shop Men ${icon("arrow")}</a>
+      </div>
+    </div>
+    <div class="hero-foot"><span>THE FEELING IS YOURS</span></div>
+  </section>`;
+}
+let stopHeroRotation;
+function startHeroRotation() {
+  stopHeroRotation?.();
+  stopHeroRotation = undefined;
+  const slides = $$(".hero .hero-photo");
+  if (slides.length < 2) return;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let current = 0;
+
+  function advance() {
+    if (document.hidden || motion.matches || $(".hero:focus-within") || $("dialog[open]")) return;
+    for (let offset = 1; offset < slides.length; offset++) {
+      const next = (current + offset) % slides.length;
+      const slide = slides[next];
+      if (!slide.complete || !slide.naturalWidth) continue;
+      slides[current].classList.remove("is-active");
+      slides[current].setAttribute("aria-hidden", "true");
+      slide.classList.add("is-active");
+      slide.removeAttribute("aria-hidden");
+      current = next;
+      return;
+    }
+  }
+
+  const timer = setInterval(advance, 5000);
+  stopHeroRotation = () => clearInterval(timer);
+}
 function home() {
   const cats = [
     ["Rings", "rings-women", "lustre-band"],
@@ -290,19 +368,19 @@ function home() {
     ],
     ["Brooches", "brooches-men", "/assets/edit-brooch.webp"],
   ];
-  return `<section class="hero"><img class="hero-photo" src="/assets/hero.webp" alt="Editorial portrait of a woman wearing silver jewellery" width="1536" height="864" fetchpriority="high"><div class="hero-content bound"><p class="eyebrow">925 Sterling Silver · The everyday edit</p><h1>A little silver.<br><em>A lot of you.</em></h1><p class="hero-copy">For the moments that become memories.<br>And the everyday that makes you, you.</p><div class="hero-actions"><a href="/product-category/women/" class="button light">Shop Women ${icon("arrow")}</a><a href="/product-category/men/" class="button ghost-light">Shop Men ${icon("arrow")}</a></div></div><div class="hero-foot"><span>THE FEELING IS YOURS</span><span>THOUGHTFULLY CHOSEN. ALWAYS PERSONAL.</span></div></section><div class="benefits"><div>${icon("sparkle")}<span>925 Sterling Silver</span></div><div>${icon("truck")}<span>Free Shipping Across India</span></div><a href="/refund-returns/">${icon("return")}<span>Easy 48-Hour Returns*</span></a></div><section class="section bound"><div class="section-head"><div><p class="eyebrow">Find your everyday signature</p><h2>Shop by Category</h2></div><a href="/shop/" class="text-link">All jewellery ${icon("arrow")}</a></div><div class="category-slider"><div class="category-grid" id="category-carousel" role="region" aria-label="Shop by category" tabindex="0">${cats
+  return `${heroSection()}<div class="benefits"><div>${icon("sparkle")}<span>925 Sterling Silver</span></div><div>${icon("truck")}<span>Free Shipping Across India</span></div><a href="/refund-returns/">${icon("return")}<span>Easy 48-Hour Returns*</span></a></div><section class="section bound"><div class="section-head"><div><p class="eyebrow">Find your everyday signature</p><h2>Shop by Category</h2></div><a href="/shop/" class="text-link">All jewellery ${icon("arrow")}</a></div><div class="category-slider"><div class="category-grid" id="category-carousel" role="region" aria-label="Shop by category" tabindex="0">${cats
     .map(([n, s, img]) => {
       const p = bySlug(img);
       return `<a class="category-card" href="${`/shop/?category=${SHOP_CATEGORIES.find((category) => category.slugs.includes(s))?.key || "rings"}`}"><div class="photo"><img src="${p ? p.image : img}" alt="${esc(n)}" width="400" height="460" loading="lazy"></div><span class="category-name">${n}${icon("arrow")}</span></a>`;
     })
     .join(
       "",
-    )}</div></div></section><p class="quiet-line">Not just something you wear. <span>Something you feel.</span></p><section class="featured"><div class="bound section"><div class="section-head"><div><h2>The Johé Favourites</h2></div><a class="text-link" href="/product-category/new-arrivals/">Shop New Arrivals ${icon("arrow")}</a></div><div class="product-grid">${curated(["lattice-tennis-bracelet", "astera-pendant-set", "bloom-trio-bracelet", "onyx-line"]).filter((p) => p.price >= 2000 && p.price <= 10000).map(productCard).join("")}</div></div></section><section class="section bound"><div class="story-grid"><a class="story-card" href="/product-category/diwali-edit/"><img src="/assets/edit-brooch.webp" alt="Colourful statement brooch from the original editorial imagery" loading="lazy"><div><div><p class="eyebrow">Made for your moments</p><h3>A little more<br>celebration.</h3></div><span class="text-link">The Diwali Edit ${icon("arrow")}</span></div></a><a class="story-card" href="/product-category/men/"><img src="/assets/edit-men.webp" alt="A silver signet ring styled with a notebook" loading="lazy"><div><div><p class="eyebrow">His kind of silver</p><h3>Understated.<br>Unmistakable.</h3></div><span class="text-link">Explore Men ${icon("arrow")}</span></div></a></div></section><section class="editorial"><img src="/assets/edit-pendant.webp" alt="A delicate silver pendant in natural light" loading="lazy" width="900" height="1000"><div class="editorial-copy"><p class="eyebrow">The Sereva philosophy</p><h2>Quiet confidence.<br>In sterling silver.</h2><p>Born from an appreciation for the effortless beauty of silver. Pieces that feel personal, refined, and comfortable enough to become part of your everyday.</p><a href="/about-us/" class="text-link">A little about us ${icon("arrow")}</a></div></section>${giftingSection()}${packagingSection()}<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">Notes on silver & style</p><h2>The Sereva Journal</h2></div><a class="text-link" href="/blog/">Read the journal ${icon("arrow")}</a></div>${journalCards()}</div></section><div class="brand-promise"><span class="symbol" aria-hidden="true">✧</span><p>For your everyday.<br>For your own kind of extraordinary.</p><span class="eyebrow">Sereva · The feeling is yours</span></div>`;
+    )}</div></div></section><p class="quiet-line">Not just something you wear. <span>Something you feel.</span></p><section class="featured"><div class="bound section"><div class="section-head"><div><h2>The JOHE Favourites</h2></div><a class="text-link" href="/product-category/new-arrivals/">Shop New Arrivals ${icon("arrow")}</a></div><div class="product-grid">${curated(["lattice-tennis-bracelet", "astera-pendant-set", "bloom-trio-bracelet", "onyx-line"]).filter((p) => p.price >= 2000 && p.price <= 10000).map(productCard).join("")}</div></div></section><section class="section bound"><div class="story-grid"><a class="story-card" href="/product-category/diwali-edit/"><img src="/assets/edit-brooch.webp" alt="Colourful statement brooch from the original editorial imagery" loading="lazy"><div><div><p class="eyebrow">Made for your moments</p><h3>A little more<br>celebration.</h3></div><span class="text-link">The Diwali Edit ${icon("arrow")}</span></div></a><a class="story-card" href="/product-category/men/"><img src="/assets/edit-men.webp" alt="A silver signet ring styled with a notebook" loading="lazy"><div><div><p class="eyebrow">His kind of silver</p><h3>Understated.<br>Unmistakable.</h3></div><span class="text-link">Explore Men ${icon("arrow")}</span></div></a></div></section><section class="editorial"><img src="/assets/edit-pendant.webp" alt="A delicate silver pendant in natural light" loading="lazy" width="900" height="1000"><div class="editorial-copy"><p class="eyebrow">The JOHE philosophy</p><h2>Quiet confidence.<br>In sterling silver.</h2><p>Born from an appreciation for the effortless beauty of silver. Pieces that feel personal, refined, and comfortable enough to become part of your everyday.</p><a href="/about-us/" class="text-link">A little about us ${icon("arrow")}</a></div></section>${giftingSection()}${packagingSection()}<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">Notes on silver & style</p><h2>The JOHE Journal</h2></div><a class="text-link" href="/blog/">Read the journal ${icon("arrow")}</a></div>${journalCards()}</div></section>`;
 }
 function breadcrumbs(items) {
   return `<nav class="breadcrumbs bound" aria-label="Breadcrumb"><a href="/">Home</a>${items.map(([n, u]) => `<span aria-hidden="true">/</span>${u ? `<a href="${u}">${esc(n)}</a>` : `<span aria-current="page">${esc(n)}</span>`}`).join("")}</nav>`;
 }
-function pageTitle(title, sub = "", eyebrow = "The Sereva edit") {
+function pageTitle(title, sub = "", eyebrow = "The JOHE edit") {
   return `<div class="page-title"><p class="eyebrow">${eyebrow}</p><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ""}</div>`;
 }
 function empty(title, text, ico = "bag") {
@@ -319,7 +397,7 @@ function currentCollection() {
     return { title: "New Arrivals", kind: "category", slug: "new-arrivals" };
   if (path.startsWith("/product-tag/"))
     return {
-      title: TAGS[slug]?.name || slug.replace(/-/g, " "),
+      title: TAGS[slug]?.name.replace(/Sereva/gi, "JOHE") || slug.replace(/-/g, " "),
       kind: "tag",
       slug,
     };
@@ -531,7 +609,7 @@ function productPage(p) {
   state.qty = 1;
   const { desc, specs } = productCopy(p);
   const isRing = p.categories.some((slug) => ["rings-men", "rings-women"].includes(slug));
-  return `${breadcrumbs(productTrail(p))}<div class="bound product-layout"><section class="gallery" aria-label="Product photographs"><button class="gallery-main" data-zoom="${p.id}" aria-label="Zoom image of ${esc(p.name)}">${image(p, 'id="main-product-image" fetchpriority="high"')}<span>${icon("zoom")}</span></button><div class="gallery-thumbs">${[p.image, ...p.gallery.slice(1)].map((src, i) => `<button class="${i === 0 ? "active" : ""}" data-gallery="${esc(src)}" aria-label="View image ${i + 1}"><img src="${esc(src)}" alt="${esc(p.name)} — view ${i + 1}" loading="lazy"></button>`).join("")}</div></section><section class="product-summary"><p class="eyebrow">Sereva · ${esc(categoryName(p))}</p><h1>${esc(p.name)}</h1><p class="detail-price" id="detail-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p><p class="tax-note">Inclusive of all taxes. Prices in Indian rupees.</p><p class="stock-line" id="stock-state"><span class="stock-dot"></span>${p.stock ? "In stock" : "Currently out of stock"} · Catalog preview</p><p class="description">${esc(desc || "Explore the detail and quiet beauty of this sterling silver piece.")}</p><form id="product-form" data-id="${p.id}">${p.attributes
+  return `${breadcrumbs(productTrail(p))}<div class="bound product-layout"><section class="gallery" aria-label="Product photographs"><button class="gallery-main" data-zoom="${p.id}" aria-label="Zoom image of ${esc(p.name)}">${image(p, 'id="main-product-image" fetchpriority="high"')}<span>${icon("zoom")}</span></button><div class="gallery-thumbs">${[p.image, ...p.gallery.slice(1)].map((src, i) => `<button class="${i === 0 ? "active" : ""}" data-gallery="${esc(src)}" aria-label="View image ${i + 1}"><img src="${esc(src)}" alt="${esc(p.name)} — view ${i + 1}" loading="lazy"></button>`).join("")}</div></section><section class="product-summary"><p class="eyebrow">JOHE · ${esc(categoryName(p))}</p><h1>${esc(p.name)}</h1><p class="detail-price" id="detail-price">${money(p.price)}${p.regular > p.price ? `<del>${money(p.regular)}</del>` : ""}</p><p class="tax-note">Inclusive of all taxes. Prices in Indian rupees.</p><p class="stock-line" id="stock-state"><span class="stock-dot"></span>${p.stock ? "In stock" : "Currently out of stock"} · Catalog preview</p><p class="description">${esc(desc || "Explore the detail and quiet beauty of this sterling silver piece.")}</p><form id="product-form" data-id="${p.id}">${p.attributes
     .filter((a) => a.variation)
     .map(
       (a, i) =>
@@ -605,7 +683,7 @@ function updateVariation() {
   mobileButton.disabled = !p.stock || !p.purchasable || (complete && !enabled);
   mobileButton.innerHTML = `${enabled ? "Add to Bag" : complete ? "Unavailable" : purchasePrompt(p)} ${icon("arrow")}`;
 }
-function addToBag(p, variation = null) {
+function addToBag(p, variation = null, extra = []) {
   if (!p.stock || !p.purchasable) {
     toast("This piece is currently unavailable.");
     return;
@@ -617,7 +695,8 @@ function addToBag(p, variation = null) {
     toast("Please choose an available option.");
     return;
   }
-  const key = variation?.id || p.id;
+  const baseKey = variation?.id || p.id;
+  const key = extra.length ? `${baseKey}:${encodeURIComponent(JSON.stringify(extra))}` : baseKey;
   let line = state.bag.find((l) => l.key === key);
   if (line) {
     if (line.qty + state.qty > 20) {
@@ -631,8 +710,7 @@ function addToBag(p, variation = null) {
       id: p.id,
       variation: variation?.id || null,
       option:
-        variation?.attributes.map((a) => `${a.name}: ${a.value}`).join(" · ") ||
-        "",
+        [...(variation?.attributes || []), ...extra].map(a => `${a.name}: ${a.value}`).join(" · "),
       qty: state.qty,
     });
   save("bag", state.bag);
@@ -645,21 +723,30 @@ function linePrice(l) {
     ? (VARIATIONS[l.variation]?.price ?? getProduct(l.id).price)
     : getProduct(l.id).price;
 }
+const NEWSLETTER_CODE = "JOHE5";
+const PREVIEW_CODE = "JOHE10";
+function couponRate(code) {
+  if (code === NEWSLETTER_CODE) {
+    return state.orders.length || read("orders", []).length ? 0 : 0.05;
+  }
+  return code === PREVIEW_CODE ? 0.1 : 0;
+}
 function totals() {
   let subtotal = state.bag.reduce((n, l) => n + linePrice(l) * l.qty, 0);
-  let discount = state.coupon === "SEREVA10" ? Math.round(subtotal * 0.1) : 0;
-  return { subtotal, discount, total: subtotal - discount };
+  let discount = Math.round(subtotal * couponRate(state.coupon));
+  const packaging = state.gift.packaging ? 99 : 0;
+  return { subtotal, discount, packaging, total: subtotal - discount + packaging };
 }
 function bagLines() {
   return `<ul class="bag-list">${state.bag
     .map((l) => {
       const p = getProduct(l.id);
-      return `<li class="bag-line"> <a href="${p.path}">${image(p)}</a><div><a href="${p.path}"><h3>${esc(p.name)}</h3></a><p class="line-option">${esc(l.option || "925 Sterling Silver")}</p><div class="quantity"><button data-qty="${l.key}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><output>${l.qty}</output><button data-qty="${l.key}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity">+</button></div><button class="remove" data-remove="${l.key}">Remove</button></div><p class="line-price">${money(linePrice(l) * l.qty)}</p></li>`;
+      return `<li class="bag-line"> <a href="${p.path}">${image(p)}</a><div><a href="${p.path}"><h3>${esc(p.name)}</h3></a><p class="line-option">${esc(l.option || "925 Sterling Silver")}</p><div class="quantity"><button data-qty="${esc(l.key)}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><output>${l.qty}</output><button data-qty="${esc(l.key)}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity">+</button></div><button class="remove" data-remove="${esc(l.key)}">Remove</button></div><p class="line-price">${money(linePrice(l) * l.qty)}</p></li>`;
     })
     .join("")}</ul>`;
 }
 function giftOptions(prefix = "") {
-  return `<details class="gift-options"><summary>Make it a gift</summary><label class="field" for="${prefix}gift-message">Gift message <span class="field-hint">Optional · up to 250 characters</span><textarea id="${prefix}gift-message" name="gift-message" data-gift-message maxlength="250" rows="3">${esc(state.gift.message)}</textarea></label><label class="gift-packaging"><input type="checkbox" data-gift-packaging ${state.gift.packaging ? "checked" : ""}>Request gift packaging</label><p class="field-hint">Packaging options and availability are confirmed by our team.</p></details>`;
+  return `<details class="gift-options"><summary>Make it a gift</summary><label class="field" for="${prefix}gift-message">Gift message <span class="field-hint">Optional · up to 100 characters</span><textarea id="${prefix}gift-message" name="gift-message" data-gift-message maxlength="100" placeholder="Up to 100 characters" rows="3">${esc(state.gift.message)}</textarea></label><label class="gift-packaging"><input type="checkbox" data-gift-packaging ${state.gift.packaging ? "checked" : ""}>Request gift packaging · ₹99</label><p class="field-hint"><a class="text-link" href="/contact/">Contact us for special packaging</a></p></details>`;
 }
 function deliverySection(p) {
   return `<div class="purchase-delivery"><p>${icon("truck")}Free delivery across India</p><p>Same-day delivery in Jaipur, where available.</p><form id="delivery-form" data-id="${p.id}"><label class="sr-only" for="delivery-pin">Delivery PIN code</label><input id="delivery-pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="Enter delivery PIN code" required><button type="submit" class="text-link">Check delivery</button></form><p id="delivery-status" role="status" aria-live="polite"></p></div>`;
@@ -677,11 +764,11 @@ function deliveryEstimate(pin) {
 }
 const PACKAGING_IMAGE = "";
 function packagingSection() {
-  return `<section class="section bound packaging-section">${PACKAGING_IMAGE ? `<img src="${esc(PACKAGING_IMAGE)}" alt="JOHÉ gift packaging with a rosewood box, cotton pouch, branded card and ivory carry bag" loading="lazy">` : ""}<div><p class="eyebrow">The finishing touch</p><h2>Beautifully chosen.<br>Thoughtfully wrapped.</h2><p>Rosewood boxes. Cotton pouches. Branded cards. Ivory carry bags.</p><p>A little care in every detail, from the piece you choose to the moment it is opened.</p><a class="text-link" href="/shop/?gift=under-4000">Find a gift ${icon("arrow")}</a></div></section>`;
+  return `<section class="section bound packaging-section">${PACKAGING_IMAGE ? `<img src="${esc(PACKAGING_IMAGE)}" alt="JOHE gift packaging with a rosewood box, cotton pouch, branded card and ivory carry bag" loading="lazy">` : ""}<div><p class="eyebrow">The finishing touch</p><h2>Beautifully chosen.<br>Thoughtfully wrapped.</h2><p>Rosewood boxes. Cotton pouches. Branded cards. Ivory carry bags.</p><p>A little care in every detail, from the piece you choose to the moment it is opened.</p></div></section>`;
 }
 function summary(checkout = false, prefix = "") {
   const t = totals();
-  return `<aside class="order-summary"><h2>Your bag, considered.</h2><div class="summary-row"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div class="summary-row"><span>Preview code SEREVA10 <button data-remove-coupon aria-label="Remove coupon">×</button></span><span>− ${money(t.discount)}</span></div>` : ""}<div class="summary-row"><span>Shipping</span><span>Free Shipping</span></div><div class="summary-row"><span>Taxes</span><span><small>Included in prices</small></span></div><div class="summary-row total"><span>Preview total</span><span>${money(t.total)}</span></div>${giftOptions(prefix)}${!checkout ? `<form class="coupon-form" id="${prefix}coupon-form" data-coupon-form><label class="sr-only" for="${prefix}coupon-code">Preview coupon code</label><input id="${prefix}coupon-code" name="coupon" placeholder="Preview code: SEREVA10" autocomplete="off"><button>Apply</button></form><p id="${prefix}coupon-message" data-coupon-message class="search-meta" aria-live="polite"></p><a class="button full" href="/checkout/">Continue to checkout ${icon("arrow")}</a><a class="text-link" href="/shop/">Continue shopping</a>` : ""}<p class="preview-note">Prices are inclusive of all taxes. Free Shipping across India. This is a design preview. No payment is taken.</p></aside>`;
+  return `<aside class="order-summary"><h2>Your bag, considered.</h2><div class="summary-row"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>${t.discount ? `<div class="summary-row"><span>Preview code ${esc(state.coupon)} <button data-remove-coupon aria-label="Remove coupon">×</button></span><span>− ${money(t.discount)}</span></div>` : ""}<div class="summary-row"><span>Shipping</span><span>Free Shipping</span></div><div class="summary-row"><span>Taxes</span><span><small>Included in prices</small></span></div><div class="summary-row" data-packaging-fee style="${t.packaging ? "" : "display:none"}"><span>Gift packaging</span><span>₹99</span></div><div class="summary-row total"><span>Preview total</span><span data-order-total>${money(t.total)}</span></div>${giftOptions(prefix)}${!checkout ? `<form class="coupon-form" id="${prefix}coupon-form" data-coupon-form><label class="sr-only" for="${prefix}coupon-code">Preview coupon code</label><input id="${prefix}coupon-code" name="coupon" placeholder="Enter discount code" autocomplete="off"><button>Apply</button></form><p id="${prefix}coupon-message" data-coupon-message class="search-meta" aria-live="polite"></p><a class="button full" href="/checkout/">Continue to checkout ${icon("arrow")}</a><a class="text-link" href="/shop/">Continue shopping</a>` : ""}<p class="preview-note">Prices are inclusive of all taxes. Free Shipping across India. This is a design preview. No payment is taken.</p></aside>`;
 }
 function cart() {
   return `${breadcrumbs([["Shopping Bag"]])}<div class="bound">${pageTitle("Your Bag", "A few things that feel like you.")}<div class="${state.bag.length ? "bag-layout" : "page-section"}">${state.bag.length ? bagLines() + summary() : empty("Your bag is waiting.", "There’s a little silver with your name on it. Find a piece to make your own.")}</div></div>`;
@@ -709,7 +796,7 @@ function account() {
     return `${breadcrumbs([["My Account", "/my-account/"], ["Reset Password"]])}<div class="bound">${pageTitle("Find your way back.", "Enter a sample email to preview the password reset message.", "Reset Password")}<div class="auth-wrap">${previewAccountNote()}<form class="auth-form" id="reset-form"><label class="field">Email address<input type="email" name="email" placeholder="you@example.com" required autocomplete="off"></label><button class="button full">Preview reset link ${icon("arrow")}</button></form><p class="auth-foot"><a href="/my-account/">Back to sign in</a></p></div></div>`;
   if (state.account) return dashboard();
   const signup = params.get("mode") === "register";
-  return `${breadcrumbs([["My Account"]])}<div class="bound">${pageTitle(signup ? "Make yourself at home." : "Welcome back.", "A little space for the things you love.", "Your Sereva")}<div class="auth-wrap"><nav class="auth-tabs" aria-label="Account options"><a class="${!signup ? "active" : ""}" href="/my-account/${params.get("return_to") ? "?return_to=" + encodeURIComponent(params.get("return_to")) : ""}">Sign in</a><a class="${signup ? "active" : ""}" href="/my-account/?mode=register">Create account</a></nav>${previewAccountNote()}<form class="auth-form" id="account-form" data-signup="${signup}">${signup ? '<label class="field">Your name<input name="name" placeholder="Preview Customer" required maxlength="60" autocomplete="off"></label>' : ""}<label class="field">Email address<input type="email" name="email" placeholder="you@example.com" required autocomplete="off"></label><label class="field">Password (sample only)<input type="password" name="password" placeholder="At least 8 characters" minlength="8" required autocomplete="off"></label><div class="form-footer">${!signup ? '<span>Use sample details only</span><a href="/my-account/lost-password/">Forgot password?</a>' : "<span>Your sample password is discarded immediately.</span>"}</div><button class="button full">${signup ? "Preview registration" : "Preview sign in"} ${icon("arrow")}</button></form><p class="auth-foot">${signup ? 'Already part of Sereva? <a href="/my-account/">Sign in</a>' : 'New to Sereva? <a href="/my-account/?mode=register">Create an account</a>'}</p></div></div>`;
+  return `${breadcrumbs([["My Account"]])}<div class="bound">${pageTitle(signup ? "Make yourself at home." : "Welcome back.", "A little space for the things you love.", "Your JOHE")}<div class="auth-wrap"><nav class="auth-tabs" aria-label="Account options"><a class="${!signup ? "active" : ""}" href="/my-account/${params.get("return_to") ? "?return_to=" + encodeURIComponent(params.get("return_to")) : ""}">Sign in</a><a class="${signup ? "active" : ""}" href="/my-account/?mode=register">Create account</a></nav>${previewAccountNote()}<form class="auth-form" id="account-form" data-signup="${signup}">${signup ? '<label class="field">Your name<input name="name" placeholder="Preview Customer" required maxlength="60" autocomplete="off"></label>' : ""}<label class="field">Email address<input type="email" name="email" placeholder="you@example.com" required autocomplete="off"></label><label class="field">Password (sample only)<input type="password" name="password" placeholder="At least 8 characters" minlength="8" required autocomplete="off"></label><div class="form-footer">${!signup ? '<span>Use sample details only</span><a href="/my-account/lost-password/">Forgot password?</a>' : "<span>Your sample password is discarded immediately.</span>"}</div><button class="button full">${signup ? "Preview registration" : "Preview sign in"} ${icon("arrow")}</button></form><p class="auth-foot">${signup ? 'Already part of JOHE? <a href="/my-account/">Sign in</a>' : 'New to JOHE? <a href="/my-account/?mode=register">Create an account</a>'}</p></div></div>`;
 }
 function dashboard() {
   const path = location.pathname,
@@ -728,18 +815,18 @@ function dashboard() {
   ];
   let body = "";
   if (tab === "dashboard")
-    body = `<h2>Hello, ${esc(state.account.name)}.</h2><p>Your personal corner of Sereva. Explore your preview orders, edit a sample address, or find your next favourite.</p><div class="dashboard-cards"><a href="/my-account/orders/">${icon("orders")}Your orders ${icon("arrow")}</a><a href="/my-account/edit-address/">${icon("pin")}Your addresses ${icon("arrow")}</a><a href="/wishlist/">${icon("heart")}Your wishlist ${icon("arrow")}</a></div>`;
+    body = `<h2>Hello, ${esc(state.account.name)}.</h2><p>Your personal corner of JOHE. Explore your preview orders, edit a sample address, or find your next favourite.</p><div class="dashboard-cards"><a href="/my-account/orders/">${icon("orders")}Your orders ${icon("arrow")}</a><a href="/my-account/edit-address/">${icon("pin")}Your addresses ${icon("arrow")}</a><a href="/wishlist/">${icon("heart")}Your wishlist ${icon("arrow")}</a></div>`;
   if (tab === "orders")
     body = `<h2>Your orders</h2>${state.orders.length ? state.orders.map((o) => `<div class="order-summary" style="margin-bottom:15px"><div class="summary-row"><span>${esc(o.id)}</span><span>Preview confirmed</span></div><div class="summary-row"><span>${o.lines.length} pieces · ${esc(o.date)}</span><span>${money(o.total)}</span></div><a class="text-link" href="/checkout/order-received/?order=${o.id}">View preview order ${icon("arrow")}</a></div>`).join("") : empty("Your story starts here.", "Preview orders placed on this browser will appear here.", "orders")}`;
   if (tab === "address")
     body = `<h2>Your addresses</h2><p>Edit a sample address for this preview session. It is held in memory and is cleared when the page is refreshed.</p><form id="address-form" class="form-grid"><label class="field span-all">Street address<input name="street" value="${esc(state.address?.street || "12 Sample Street")}" required></label><label class="field">City<input name="city" value="${esc(state.address?.city || "Jaipur")}" required></label><label class="field">PIN code<input name="pin" value="${esc(state.address?.pin || "302001")}" inputmode="numeric" pattern="[1-9][0-9]{5}" required></label><button class="button span-all">Save preview address</button></form>`;
   if (tab === "profile")
     body = `<h2>Account details</h2><form id="profile-form" class="form-grid"><label class="field span-all">Display name<input name="name" value="${esc(state.account.name)}" required maxlength="60"></label><label class="field span-all">Email address<input name="email" type="email" value="${esc(state.account.email)}" required></label><button class="button span-all">Save preview details</button></form><p class="preview-note">Password changes will use WooCommerce’s native account security flow after integration.</p>`;
-  return `${breadcrumbs([["My Account"]])}<section class="bound">${pageTitle("Your Sereva.", "", "Account Preview")}<div class="account-layout"><nav class="account-nav" aria-label="Account navigation">${nav.map(([t, n, u]) => `<a href="${u}" class="${t === tab ? "active" : ""}">${n}</a>`).join("")}<button data-logout>Log out</button></nav><div class="account-main">${previewAccountNote()}${body}</div></div></section>`;
+  return `${breadcrumbs([["My Account"]])}<section class="bound">${pageTitle("Your JOHE.", "", "Account Preview")}<div class="account-layout"><nav class="account-nav" aria-label="Account navigation">${nav.map(([t, n, u]) => `<a href="${u}" class="${t === tab ? "active" : ""}">${n}</a>`).join("")}<button data-logout>Log out</button></nav><div class="account-main">${previewAccountNote()}${body}</div></div></section>`;
 }
 function tracking() {
   const id = new URLSearchParams(location.search).get("order") || "";
-  return `${breadcrumbs([["Order Tracking"]])}<section class="bound">${pageTitle("Follow your silver.", "Enter a preview order number to explore its status.", "Order Tracking")}<div class="auth-wrap"><p class="preview-note">This preview looks up only demo orders placed on this browser. Live tracking will be available on the approved store.</p><form class="auth-form" id="tracking-form"><label class="field">Order number<input name="order" placeholder="SRE-PREVIEW-…" value="${esc(id)}" required></label><label class="field">Billing email<input name="email" type="email" placeholder="guest@example.com" required autocomplete="off"></label><button class="button full">Preview order status ${icon("arrow")}</button></form><div id="tracking-result" aria-live="polite"></div></div></section>`;
+  return `${breadcrumbs([["Order Tracking"]])}<section class="bound">${pageTitle("Follow your silver.", "Enter a preview order number to explore its status.", "Order Tracking")}<div class="auth-wrap"><p class="preview-note">This preview looks up only demo orders placed on this browser. Live tracking will be available on the approved store.</p><form class="auth-form" id="tracking-form"><label class="field">Order number<input name="order" placeholder="JOHE-PREVIEW-…" value="${esc(id)}" required></label><label class="field">Billing email<input name="email" type="email" placeholder="guest@example.com" required autocomplete="off"></label><button class="button full">Preview order status ${icon("arrow")}</button></form><div id="tracking-result" aria-live="polite"></div></div></section>`;
 }
 const articles = [
   {
@@ -774,7 +861,7 @@ function journal() {
   const remaining = CONTENT.posts.filter(
     (p) => !articles.some((a) => p.slug === a.slug),
   );
-  return `${breadcrumbs([["The Journal"]])}<section class="bound journal-page">${pageTitle("The Sereva Journal", "Silver, style, and the small things that make a difference.", "Notes from Sereva")}${journalCards()}<div class="content-narrow"><h2 style="margin-bottom:20px">From the archive</h2>${remaining.map((p) => `<p style="margin:18px 0"><a class="text-link" href="${p.path}">${esc(p.title)} ${icon("arrow")}</a></p>`).join("")}</div></section>`;
+  return `${breadcrumbs([["The Journal"]])}<section class="bound journal-page">${pageTitle("The JOHE Journal", "Silver, style, and the small things that make a difference.", "Notes from JOHE")}${journalCards()}<div class="content-narrow"><h2 style="margin-bottom:20px">From the archive</h2>${remaining.map((p) => `<p style="margin:18px 0"><a class="text-link" href="${p.path}">${esc(p.title)} ${icon("arrow")}</a></p>`).join("")}</div></section>`;
 }
 function article(slug) {
   const a = articles.find((a) => a.slug === slug);
@@ -784,10 +871,10 @@ function article(slug) {
       archived?.title || "Journal archive",
       "This legacy editorial page is inventoried. Its original template contains demo or unapproved content and needs editorial approval before migration.",
     );
-  return `${breadcrumbs([["Journal", "/blog/"], [a.title]])}<article class="bound">${pageTitle(a.title, "", a.kicker)}<div class="content-narrow prose"><img class="article-hero" src="/assets/${a.image}.webp" alt="Silver jewellery in soft light"><p class="lead">${a.intro}</p><p>${a.body}</p><h2>Make it your own.</h2><p>Explore sterling silver pieces and follow the detail that feels like you. Keep your favourites in your wishlist, and return whenever the moment feels right.</p><a class="button" href="/shop/">Explore the collection ${icon("arrow")}</a><p class="preview-note" style="margin-top:30px">Original Sereva concept copy. Existing editorial URL preserved for the future WordPress implementation.</p></div></article>`;
+  return `${breadcrumbs([["Journal", "/blog/"], [a.title]])}<article class="bound">${pageTitle(a.title, "", a.kicker)}<div class="content-narrow prose"><img class="article-hero" src="/assets/${a.image}.webp" alt="Silver jewellery in soft light"><p class="lead">${a.intro}</p><p>${a.body}</p><h2>Make it your own.</h2><p>Explore sterling silver pieces and follow the detail that feels like you. Keep your favourites in your wishlist, and return whenever the moment feels right.</p><a class="button" href="/shop/">Explore the collection ${icon("arrow")}</a><p class="preview-note" style="margin-top:30px">Original JOHE concept copy. Existing editorial URL preserved for the future WordPress implementation.</p></div></article>`;
 }
 function about() {
-  return `${breadcrumbs([["About Us"]])}<section class="bound">${pageTitle("A feeling, in silver.", "Quiet confidence. Personal by nature.", "Our Story")}<div class="about-split"><img src="/assets/edit-pendant.webp" alt="A silver pendant in a pool of natural light"><div><p class="eyebrow">The Sereva philosophy</p><h2>Quiet confidence,<br>engineered in silver.</h2><p>We are drawn to silver for its effortless beauty. Sereva is a design concept inspired by the belief that luxury can feel personal, refined, and comfortable enough to wear every day.</p><p>The original brand’s story is rooted in Jaipur’s jewellery and design traditions. This storefront carries that appreciation for 925 sterling silver into a calmer, more considered shopping experience.</p><a href="/shop/" class="text-link" style="margin-top:24px">Find your everyday signature ${icon("arrow")}</a></div></div><div class="content-narrow prose"><p class="lead">More than jewellery. A way to feel like yourself.</p><p>Our pieces are here for the smallest details and the moments that matter. Explore the shapes, textures and finishes that feel personal to you.</p><h2>Designed around your everyday.</h2><p>From a quiet ring to a statement bracelet, your jewellery should sit comfortably within your own rhythm. Keep it simple, make it expressive, or find your own balance.</p></div></section>`;
+  return `${breadcrumbs([["About Us"]])}<section class="bound">${pageTitle("A feeling, in silver.", "Quiet confidence. Personal by nature.", "Our Story")}<div class="about-split"><img src="/assets/edit-pendant.webp" alt="A silver pendant in a pool of natural light"><div><p class="eyebrow">The JOHE philosophy</p><h2>Quiet confidence,<br>engineered in silver.</h2><p>We are drawn to silver for its effortless beauty. JOHE is a design concept inspired by the belief that luxury can feel personal, refined, and comfortable enough to wear every day.</p><p>The original brand’s story is rooted in Jaipur’s jewellery and design traditions. This storefront carries that appreciation for 925 sterling silver into a calmer, more considered shopping experience.</p><a href="/shop/" class="text-link" style="margin-top:24px">Find your everyday signature ${icon("arrow")}</a></div></div><div class="content-narrow prose"><p class="lead">More than jewellery. A way to feel like yourself.</p><p>Our pieces are here for the smallest details and the moments that matter. Explore the shapes, textures and finishes that feel personal to you.</p><h2>Designed around your everyday.</h2><p>From a quiet ring to a statement bracelet, your jewellery should sit comfortably within your own rhythm. Keep it simple, make it expressive, or find your own balance.</p></div></section>`;
 }
 const faqs = [
   [
@@ -828,17 +915,17 @@ function faq() {
 }
 function policy(slug) {
   const p = CONTENT.pages[slug];
-  return `${breadcrumbs([[p?.title || "Information"]])}<section class="bound">${pageTitle(p?.title || "Information", "", "Sereva · Customer Care")}<div class="content-narrow prose">${["privacy-policy", "refund-returns", "term-and-conditions"].includes(slug) ? '<p class="preview-note">Policy design preview, adapted from the original published page. Sereva’s business details and final wording need approval before launch. No policy acceptance or data processing takes place here.</p>' : ""}${p?.html || "<p>Content requires verification.</p>"}<a href="/contact/" class="text-link">Contact the store team ${icon("arrow")}</a></div></section>`;
+  return `${breadcrumbs([[p?.title || "Information"]])}<section class="bound">${pageTitle(p?.title || "Information", "", "JOHE · Customer Care")}<div class="content-narrow prose">${["privacy-policy", "refund-returns", "term-and-conditions"].includes(slug) ? '<p class="preview-note">Policy design preview, adapted from the original published page. JOHE’s business details and final wording need approval before launch. No policy acceptance or data processing takes place here.</p>' : ""}${p?.html || "<p>Content requires verification.</p>"}<a href="/contact/" class="text-link">Contact the store team ${icon("arrow")}</a></div></section>`;
 }
 function contact() {
-  return `${breadcrumbs([["Contact"]])}<section class="bound">${pageTitle("A little help, whenever.", "For questions about sizing, styling, or the pieces you love.", "Contact Sereva")}<div class="contact-layout"><div class="contact-details"><h2>Let’s talk silver.</h2><p>Find answers to common questions in our care guide and FAQs, or explore the contact form.</p><p>Monday–Saturday<br>10:00 AM–6:00 PM IST<br><small>Support details to be confirmed for Sereva.</small></p><a href="/faq/" class="text-link">Read the FAQs ${icon("arrow")}</a><p class="preview-note">This form validates locally. Messages are not sent or stored. Approved Sereva contact details will be added during WordPress implementation.</p></div><form id="contact-form"><div class="form-grid"><label class="field">Your name<input name="name" placeholder="Your name" required autocomplete="off"></label><label class="field">Email address<input type="email" name="email" placeholder="you@example.com" required autocomplete="off"></label><label class="field span-all">What can we help with?<select name="subject"><option>Sizing & styling</option><option>Order help</option><option>Returns & exchanges</option><option>Something else</option></select></label><label class="field span-all">Order number (optional)<input name="order" placeholder="Order number" autocomplete="off"></label><label class="field span-all">Your message<textarea name="message" placeholder="Tell us a little more…" required minlength="10"></textarea></label><button class="button span-all">Preview message ${icon("arrow")}</button></div><p id="contact-status" class="preview-note" hidden role="status"></p></form></div></section>`;
+  return `${breadcrumbs([["Contact"]])}<section class="bound">${pageTitle("A little help, whenever.", "For questions about sizing, styling, or the pieces you love.", "Contact JOHE")}<div class="contact-layout"><div class="contact-details"><h2>Let’s talk silver.</h2><p>Find answers to common questions in our care guide and FAQs, or explore the contact form.</p><p>Monday–Saturday<br>10:00 AM–6:00 PM IST<br><small>Support details to be confirmed for JOHE.</small></p><a href="/faq/" class="text-link">Read the FAQs ${icon("arrow")}</a><p class="preview-note">This form validates locally. Messages are not sent or stored. Approved JOHE contact details will be added during WordPress implementation.</p></div><form id="contact-form"><div class="form-grid"><label class="field">Your name<input name="name" placeholder="Your name" required autocomplete="off"></label><label class="field">Email address<input type="email" name="email" placeholder="you@example.com" required autocomplete="off"></label><label class="field span-all">What can we help with?<select name="subject"><option>Sizing & styling</option><option>Order help</option><option>Returns & exchanges</option><option>Something else</option></select></label><label class="field span-all">Order number (optional)<input name="order" placeholder="Order number" autocomplete="off"></label><label class="field span-all">Your message<textarea name="message" placeholder="Tell us a little more…" required minlength="10"></textarea></label><button class="button span-all">Preview message ${icon("arrow")}</button></div><p id="contact-status" class="preview-note" hidden role="status"></p></form></div></section>`;
 }
 function compare() {
   const ps = state.compare.map(getProduct);
   return `${breadcrumbs([["Compare"]])}<section class="bound">${pageTitle("The finer details.", "Compare up to three pieces, side by side.", "Compare Jewellery")}${ps.length ? `<div class="compare-wrap"><table class="compare-table"><tbody><tr><th>Piece</th>${ps.map((p) => `<td>${image(p)}<h3><a href="${p.path}">${esc(p.name)}</a></h3><button class="text-link" data-compare="${p.id}">Remove ×</button></td>`).join("")}</tr><tr><th>Price</th>${ps.map((p) => `<td>${money(p.price)}</td>`).join("")}</tr><tr><th>Availability</th>${ps.map((p) => `<td>${p.stock ? "In stock" : "Out of stock"}${p.type === "variable" ? " · choose options" : ""}</td>`).join("")}</tr><tr><th>Options</th>${ps.map((p) => `<td>${p.attributes.map((a) => `${esc(a.name)}: ${a.options.map(esc).join(", ")}`).join("<br>") || "No variations"}</td>`).join("")}</tr><tr><th>Details</th>${ps.map((p) => `<td>${esc(p.description)}<a href="${p.path}" class="button">View piece</a></td>`).join("")}</tr></tbody></table></div>` : empty("A closer comparison.", "There are no saved pieces to compare.", "compare")}</section>`;
 }
 function legacy(title, text) {
-  return `${breadcrumbs([[title]])}<section class="bound legacy-page">${pageTitle(title, "", "Page awaiting approval")}<div class="content-narrow prose"><p class="preview-note">${esc(text)}</p><p>This route has been preserved in the audit. The storefront design is ready for approved content. No redirect or deletion has been applied.</p><a href="/shop/" class="button">Explore Sereva ${icon("arrow")}</a></div></section>`;
+  return `${breadcrumbs([[title]])}<section class="bound legacy-page">${pageTitle(title, "", "Page awaiting approval")}<div class="content-narrow prose"><p class="preview-note">${esc(text)}</p><p>This route has been preserved in the audit. The storefront design is ready for approved content. No redirect or deletion has been applied.</p><a href="/shop/" class="button">Explore JOHE ${icon("arrow")}</a></div></section>`;
 }
 function notFound() {
   return `${breadcrumbs([["Page not found"]])}<section class="bound page-section">${empty("A little off the beaten path.", "We couldn’t find that page. Let’s find a piece you’ll love instead.", "search")}</section>`;
@@ -850,7 +937,7 @@ function render() {
   const slug = path.split("/").pop();
   const query = new URLSearchParams(location.search);
   let html = "",
-    title = "Sereva — A feeling, in silver.";
+    title = "JOHE — A feeling, in silver.";
   if (path === "/" && !query.get("s") && !query.get("elementskit_template"))
     html = home();
   else if (query.get("elementskit_template"))
@@ -861,7 +948,7 @@ function render() {
   else if (path.startsWith("/product/")) {
     const p = bySlug(slug);
     html = p ? productPage(p) : notFound();
-    title = p ? `${p.name} | Sereva` : title;
+    title = p ? `${p.name} | JOHE` : title;
     if (p) document.body.classList.add("has-mobile-purchase");
   } else if (
     path.startsWith("/product-category/") ||
@@ -871,49 +958,49 @@ function render() {
     query.get("s")
   ) {
     html = collection();
-    title = `${query.get("s") ? "Search" : currentCollection().title} | Sereva`;
+    title = `${query.get("s") ? "Search" : currentCollection().title} | JOHE`;
   } else if (["/cart", "/cart-2"].includes(path)) {
     html = cart();
-    title = "Your Bag | Sereva";
+    title = "Your Bag | JOHE";
   } else if (path.includes("/order-received")) {
     html = confirmation();
-    title = "Order Preview | Sereva";
+    title = "Order Preview | JOHE";
   } else if (["/checkout", "/checkout-2"].includes(path)) {
     html = checkout();
-    title = "Checkout Preview | Sereva";
+    title = "Checkout Preview | JOHE";
   } else if (["/wishlist", "/wishlist-2"].includes(path)) {
     html = wishlist();
-    title = "Your Wishlist | Sereva";
+    title = "Your Wishlist | JOHE";
   } else if (
     path.startsWith("/my-account") ||
     ["/dashboard", "/my-orders"].includes(path)
   ) {
     html = account();
-    title = "Your Account | Sereva";
+    title = "Your Account | JOHE";
   } else if (path === "/about-us") {
     html = about();
-    title = "Our Story | Sereva";
+    title = "Our Story | JOHE";
   } else if (path === "/contact") {
     html = contact();
-    title = "Contact | Sereva";
+    title = "Contact | JOHE";
   } else if (path === "/faq") {
     html = faq();
-    title = "FAQs | Sereva";
+    title = "FAQs | JOHE";
   } else if (path === "/order-tracking") {
     html = tracking();
-    title = "Track Your Order | Sereva";
+    title = "Track Your Order | JOHE";
   } else if (path === "/compare") {
     html = compare();
-    title = "Compare Pieces | Sereva";
+    title = "Compare Pieces | JOHE";
   } else if (
     ["/blog", "/category/uncategorized", "/author/admin"].includes(path) ||
     path.startsWith("/tag/")
   ) {
     html = journal();
-    title = "The Journal | Sereva";
+    title = "The Journal | JOHE";
   } else if (CONTENT.posts.some((p) => p.slug === slug)) {
     html = article(slug);
-    title = `${CONTENT.posts.find((p) => p.slug === slug).title} | Sereva`;
+    title = `${CONTENT.posts.find((p) => p.slug === slug).title} | JOHE`;
   } else if (
     [
       "privacy-policy",
@@ -923,7 +1010,7 @@ function render() {
     ].includes(slug)
   ) {
     html = policy(slug);
-    title = `${CONTENT.pages[slug]?.title} | Sereva`;
+    title = `${CONTENT.pages[slug]?.title} | JOHE`;
   } else if (CONTENT.pages[slug] || path.startsWith("/footers/")) {
     html = legacy(
       CONTENT.pages[slug]?.title || "Footer template",
@@ -933,6 +1020,7 @@ function render() {
   $("#main").innerHTML = html;
   watchReviewList();
   startCategorySlider();
+  startHeroRotation();
   document.title = title;
   header();
   footer();
@@ -961,12 +1049,13 @@ function openDrawer(kind, payload) {
   currentDrawer = kind;
   const titles = {
     bag: "Your Bag",
+    quick: "Choose your options",
     search: "Find your silver.",
-    menu: "Explore Sereva",
+    menu: "Explore JOHE",
     size: "Size Guide",
     filters: "Find your favourites",
   };
-  $("#drawer-title").textContent = titles[kind] || "Sereva";
+  $("#drawer-title").textContent = titles[kind] || "JOHE";
   drawer.classList.toggle("mobile-filter", kind === "filters");
   const d = $("#drawer-body");
   if (kind === "bag")
@@ -976,10 +1065,11 @@ function openDrawer(kind, payload) {
           "Your bag is waiting.",
           "Find a little silver that feels like you.",
         );
+  if (kind === "quick") { d.innerHTML = quickMarkup(payload); updateQuick($("#quick-form")); }
   if (kind === "menu")
     d.innerHTML = `<nav class="mobile-menu" aria-label="Mobile navigation"><a href="/">Home</a><a href="/product-category/diwali-edit/">Diwali Edit</a><a href="/product-category/new-arrivals/">New Arrivals</a><details><summary>Women</summary><a href="/product-category/women/">Shop all Women</a>${navChildren("women", true)}</details><details><summary>Men</summary><a href="/product-category/men/">Shop all Men</a>${navChildren("men", true)}</details><a href="/shop/">Shop All</a><a href="/about-us/">About Us</a><a href="/contact/">Contact</a></nav><div class="mobile-menu-footer"><a href="/my-account/">My Account</a><a href="/wishlist/">Wishlist (${state.wishlist.length})</a><a href="/order-tracking/">Track an order</a></div><p class="eyebrow" style="text-align:center;color:var(--brand);margin-top:40px">✧ &nbsp; 925 Sterling Silver</p>`;
   if (kind === "search") {
-    d.innerHTML = `<form class="search-form" id="search-form"><label class="sr-only" for="search-input">Search jewellery</label><input id="search-input" type="search" placeholder="Try rings, a colour, a feeling…" autocomplete="off" value="${esc(lastSearch)}"><button aria-label="View all search results">${icon("arrow")}</button></form><div class="search-suggestions"><a href="/product-category/women/rings-women/">Rings</a><a href="/product-category/women/earrings-women/">Earrings</a><a href="/product-category/new-arrivals/">New Arrivals</a></div><div id="search-results" aria-live="polite"></div>`;
+    d.innerHTML = `<form class="search-form" id="search-form"><label class="sr-only" for="search-input">Search jewellery</label><input id="search-input" type="search" placeholder="Try rings, a colour, a feeling…" autocomplete="off" value="${esc(lastSearch)}"><button aria-label="View all search results">${icon("arrow")}</button></form><div id="search-results" aria-live="polite"></div>`;
     updateSearch(lastSearch);
   }
   if (kind === "size")
@@ -1009,7 +1099,7 @@ function updateSearch(q) {
       .slice(0, 6)
       .map(
         (p) =>
-          `<a class="search-item" href="${p.path}">${image(p)}<div><h3>${esc(p.name)}</h3><p>${money(p.price)}</p></div>${icon("arrow")}</a>`,
+          `<div><a class="search-item" href="${p.path}">${image(p)}<div><h3>${esc(p.name)}</h3><p>${money(p.price)}</p></div>${icon("arrow")}</a>${quickButton(p, "button outline full search-quick")}</div>`,
       )
       .join(
         "",
@@ -1111,7 +1201,11 @@ document.addEventListener("click", (e) => {
   }
   if (target.hasAttribute("data-quick-add")) {
     state.qty = 1;
-    addToBag(getProduct(target.dataset.quickAdd));
+    const p = getProduct(target.dataset.quickAdd);
+    if (p && p.stock && p.purchasable) {
+      if (p.type === "variable" || quickAttributes(p).length) openDrawer("quick", p);
+      else addToBag(p);
+    }
   }
   if (target.hasAttribute("data-wish")) toggleWish(target.dataset.wish);
   if (target.hasAttribute("data-gallery")) {
@@ -1145,13 +1239,13 @@ document.addEventListener("click", (e) => {
   }
   if (target.hasAttribute("data-remove")) {
     state.bag = state.bag.filter(
-      (l) => l.key !== Number(target.dataset.remove),
+      (l) => String(l.key) !== target.dataset.remove,
     );
     refreshBag();
     toast("Piece removed from your bag.");
   }
   if (target.hasAttribute("data-qty")) {
-    const line = state.bag.find((l) => l.key === Number(target.dataset.qty));
+    const line = state.bag.find((l) => String(l.key) === target.dataset.qty);
     if (line) {
       line.qty = Math.min(20, line.qty + Number(target.dataset.delta));
       state.bag = state.bag.filter((l) => l.qty > 0);
@@ -1212,7 +1306,14 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
-  if (t.matches("[data-gift-packaging]")) state.gift.packaging = t.checked;
+  if (t.matches("[data-gift-packaging]")) {
+    state.gift.packaging = t.checked;
+    const summary = t.closest(".order-summary");
+    const amounts = totals();
+    summary.querySelector("[data-packaging-fee]").style.display = amounts.packaging ? "" : "none";
+    summary.querySelector("[data-order-total]").textContent = money(amounts.total);
+  }
+  if (t.matches("#quick-form input")) updateQuick(t.form);
   if (t.matches("#product-form input[type=radio]")) updateVariation();
   if (t.id === "sort-products") {
     state.filter.sort = t.value;
@@ -1226,7 +1327,7 @@ document.addEventListener("change", (e) => {
     changeFilter(t);
 });
 document.addEventListener("input", (e) => {
-  if (e.target.matches("[data-gift-message]")) state.gift.message = e.target.value.slice(0, 250);
+  if (e.target.matches("[data-gift-message]")) state.gift.message = e.target.value.slice(0, 100);
   if (e.target.id === "search-input") updateSearch(e.target.value);
   if (e.target.id.endsWith("price-filter")) {
     e.target.closest(".filters").querySelector("output").textContent = money(
@@ -1236,6 +1337,14 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("submit", (e) => {
   const form = e.target;
+  if (form.id === "quick-form") {
+    e.preventDefault();
+    const s = quickSelection(form);
+    if (!s.enabled || !form.reportValidity()) return;
+    state.qty = 1;
+    addToBag(s.p, s.variation, s.selected.filter(x => !s.attrs[x.index].variation || s.p.type !== "variable").map(x => ({name:s.attrs[x.index].name,value:x.value})));
+    return;
+  }
   if (
     !form.matches(
       "#delivery-form,#review-form,#product-form,[data-coupon-form],#checkout-form,#account-form,#reset-form,#tracking-form,#contact-form,#address-form,#profile-form,#search-form",
@@ -1280,14 +1389,17 @@ document.addEventListener("submit", (e) => {
     addToBag(p, p.type === "variable" ? selectedVariation(p) : null);
   }
   if (form.matches("[data-coupon-form]")) {
-    const val = String(data.get("coupon") || "").trim().toUpperCase();
-    if (val === "SEREVA10") {
-      state.coupon = val;
+    const entered = String(data.get("coupon") || "").trim().toUpperCase();
+    const code = entered === "SEREVA10" ? PREVIEW_CODE : entered;
+    if (couponRate(code)) {
+      state.coupon = code;
       refreshBag();
       toast("Preview discount applied.");
     } else {
       form.parentElement.querySelector("[data-coupon-message]").textContent =
-        "That preview code is not valid. Try SEREVA10.";
+        code === NEWSLETTER_CODE
+          ? "This preview code is for the first order only."
+          : "That preview code is not valid.";
     }
   }
   if (form.id === "checkout-form") {
@@ -1302,10 +1414,11 @@ document.addEventListener("submit", (e) => {
     }
     const t = totals();
     const order = {
-      id: "SRE-PREVIEW-" + Date.now().toString(36).toUpperCase(),
+      id: "JOHE-PREVIEW-" + Date.now().toString(36).toUpperCase(),
       date: new Date().toLocaleDateString("en-IN"),
       total: t.total,
       giftPackagingRequested: state.gift.packaging,
+      giftPackagingFee: t.packaging,
       giftMessageRequested: Boolean(state.gift.message.trim()),
       lines: state.bag.map((l) => ({
         id: l.id,
@@ -1410,6 +1523,38 @@ window.addEventListener("popstate", () => {
   state.limit = 24;
   render();
 });
+function showNewsletter() {
+  try {
+    if (sessionStorage.getItem("johe-newsletter-shown")) return;
+  } catch {
+    // The dialog still works when session storage is unavailable.
+  }
+  const dialog = $("#newsletter");
+  const form = $("#newsletter-form");
+  const title = $("#newsletter-title");
+  dialog.querySelector(".newsletter-close").addEventListener("click", () => dialog.close());
+  dialog.querySelector("[data-newsletter-finish]").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => $("#header .wordmark")?.focus(), { once: true });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    form.reset();
+    form.hidden = true;
+    $("#newsletter-offer").hidden = true;
+    $("#newsletter-note").hidden = true;
+    title.textContent = "Your 5% Off Code";
+    $("#newsletter-code").textContent = NEWSLETTER_CODE;
+    $("#newsletter-reward").hidden = false;
+    title.focus();
+  });
+  dialog.showModal();
+  try {
+    sessionStorage.setItem("johe-newsletter-shown", "true");
+  } catch {
+    // Closing and submitting remain available.
+  }
+}
 render();
+showNewsletter();
 
 window.addEventListener("scroll", () => $("#header").classList.toggle("is-compact", window.scrollY > 60), { passive: true });
