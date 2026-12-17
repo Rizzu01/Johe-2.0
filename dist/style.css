@@ -3330,3 +3330,74 @@ html {
 #quick-form .option input:disabled { cursor:not-allowed; }
 .quick-add:disabled, .search-quick:disabled, #quick-form button:disabled { opacity:.6; cursor:not-allowed; }
 .search-quick { margin-top:8px; min-height:36px; font-size:11px; }
+
+/* Responsive hardening: preserve desktop design, adapt intrinsic widths and touch layouts. */
+.catalog-layout > *, .product-layout > *, .bag-layout > *, .checkout-layout > *,
+.contact-layout > *, .account-layout > *, .form-grid > *, .footer-grid > *,
+.search-item > *, .bag-line > *, .masthead > *, .gift-grid > * { min-width: 0; }
+.product-title, .search-item h3, .bag-line h3, .field, .footer-links a { overflow-wrap: anywhere; }
+.field input, .field select, .field textarea, .search-form input { min-width: 0; max-width: 100%; }
+.drawer { max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+.newsletter { overflow-y: auto; }
+.gallery-thumbs { overflow-x: auto; }
+.catalog-layout:not(.no-sidebar) { grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .main-nav { gap: clamp(12px, 2vw, 25px); font-size: 9px; }
+  .product-grid, .catalog-layout.no-sidebar .product-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .catalog-layout:not(.no-sidebar) .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .product-layout { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; }
+  .bag-layout, .checkout-layout { grid-template-columns: minmax(0,1fr); gap: 28px; }
+  .footer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hero h1 { font-size: clamp(42px,6vw,70px); }
+}
+@media (max-width: 760px) {
+  .masthead { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  .header .wordmark img { max-width: 100%; object-fit: contain; }
+  .header-actions { flex-wrap: nowrap; }
+  .hero { min-height: clamp(490px, 85svh, 660px); }
+  .hero-content { padding-block: clamp(220px,42svh,310px) 70px; }
+  .hero h1 { font-size: clamp(36px,8vw,58px); }
+  .hero-actions, .detail-actions, .form-footer { flex-wrap: wrap; }
+  .hero .button { flex-basis: 120px; }
+  .benefits { gap: 5px; }
+  .benefits > * { min-width: 0; overflow-wrap: anywhere; }
+  .gift-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .gift-card-lux { grid-column: 1/-1; }
+  .gift-card { min-height: 130px; padding: 14px 8px; }
+  .gift-card h3 { font-size: clamp(17px,4vw,24px); }
+  .gift-card p { font-size: 12px; }
+  .catalog-toolbar { flex-wrap: wrap; }
+  .sort-select { max-width: 100%; min-height: 44px; }
+  .filter-button { min-height: 44px; }
+  .quick-add { min-height: 44px; gap: 5px; padding-inline: 4px; }
+  .search-item { grid-template-columns: 65px minmax(0,1fr) auto; gap: 10px; }
+  .search-form input { font-size: 16px; }
+  .mobile-purchase { padding-bottom: calc(10px + env(safe-area-inset-bottom,0px)); }
+  .has-mobile-purchase { padding-bottom: calc(75px + env(safe-area-inset-bottom,0px)); }
+  .drawer #drawer-body { padding-bottom: calc(24px + env(safe-area-inset-bottom,0px)); }
+  .lightbox img { width: 100%; max-width: 100%; }
+}
+@media (max-width: 400px) {
+  .header .wordmark { max-width: 120px; }
+  .header-actions .icon-button { width: 30px; padding: 5px; }
+  .section-head { flex-wrap: wrap; gap: 12px; }
+  .section-head h2 { font-size: 30px; }
+  .product-grid, .catalog-layout .product-grid { gap: 22px 9px; }
+  .product-title { font-size: 17px; }
+  .quick-add { font-size: 10px; left: 4px; right: 4px; }
+  .quick-add svg { width: 14px; flex-shrink: 0; }
+  .form-grid, .story-grid { grid-template-columns: minmax(0,1fr); }
+  .footer-about { flex-wrap: wrap; gap: 12px; }
+  .bag-line, .drawer .bag-line { grid-template-columns: 56px minmax(0,1fr) auto; gap: 8px; }
+  .bag-line .quantity button { width: 27px; }
+  .bag-line .quantity output { min-width: 22px; }
+  .drawer #drawer-body { padding-inline: 14px; }
+  .search-item h3 { font-size: 17px; }
+  .quick-preview { grid-template-columns: 80px minmax(0,1fr); gap: 12px; }
+  .quick-preview img { width: 80px; height: 90px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .newsletter { max-height: calc(100dvh - 16px); padding-block: 12px; }
+  .newsletter-logo { width: 70px; }
+  .drawer-head { padding-block: 12px; }
+}
