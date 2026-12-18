@@ -3412,3 +3412,15 @@ html {
     to { opacity: 1; translate: 0 0; }
   }
 }
+
+/* Store mega menu: smooth downward reveal and upward close. */
+.mega-menu[hidden] { display: grid !important; visibility: hidden; opacity: 0; pointer-events: none; clip-path: inset(0 0 100% 0); }
+.mega-menu:not([hidden]) { visibility: visible; opacity: 1; clip-path: inset(0 -40px -50px -40px); }
+@media (prefers-reduced-motion: no-preference) {
+  .mega-menu { transition: clip-path 480ms cubic-bezier(.22,1,.36,1), opacity 320ms ease, visibility 0s; }
+  .mega-menu[hidden] { transition: clip-path 360ms cubic-bezier(.4,0,.2,1), opacity 300ms ease, visibility 0s 360ms; }
+  .mega-menu > div { transition: transform 480ms cubic-bezier(.22,1,.36,1), opacity 320ms ease; }
+  .mega-menu[hidden] > div { transform: translateY(-12px); opacity: 0; }
+  .mega-toggle svg { transition: transform 350ms ease-in-out; }
+  .mega-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+}
