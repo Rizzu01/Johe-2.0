@@ -3458,3 +3458,31 @@ html {
     100% { transform: scale(1); }
   }
 }
+
+/* Single-row desktop header: two links either side of the centered logo. */
+@media (min-width: 761px) {
+  .header .main-nav, .header.is-compact .main-nav {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 70px 70px 150px 70px 70px 1fr;
+    column-gap: clamp(16px, 2.5vw, 39px);
+    align-items: center;
+    pointer-events: none;
+  }
+  .header .main-nav > * { pointer-events: auto; }
+  .header .main-nav > a:first-child { grid-column: 2; }
+  .header .main-nav > .mega { grid-column: 3; }
+  .header .main-nav > a[href="/about-us/"] { grid-column: 5; }
+  .header .main-nav > a[href="/contact/"] { grid-column: 6; }
+  .header .main-nav > a { white-space: nowrap; justify-content: center; }
+  .header .main-nav > .mega { justify-self: center; }
+  .header .masthead { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  .header .mega-menu[hidden] { pointer-events: none; }
+  html { scroll-padding-top: 120px; }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .header .header-search span { display: none; }
+  .header .main-nav, .header.is-compact .main-nav { grid-template-columns: 1fr 54px 54px 138px 54px 54px 1fr; column-gap: 14px; }
+}
