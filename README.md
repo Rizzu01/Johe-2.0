@@ -1,74 +1,42 @@
-# Sereva — a feeling, in silver
+# JOHÉ for WooCommerce
 
-A complete **HTML, CSS and vanilla JavaScript storefront preview**, prepared for Vercel review and a later WordPress/WooCommerce implementation. Sereva replaces the original store name in the visible design. The primary brand colours and observed desktop/mobile navigation hierarchy are preserved.
+This branch contains an installable classic WordPress theme in [johe-theme](johe-theme/). Version 1.0.0 is a staging candidate. Review [test results and release blockers](TEST-REPORT.md) before use. No theme activation routine creates catalog records, imports orders, changes gateways or modifies store options.
 
-The catalog contains **304 products and 240 variations**. Prices, stock states and product photography retain the **17 November 2026** snapshot. Product descriptions and source newest/popularity ordering were refreshed for 302 products from JOHE’s public Store API on **14 December 2026**. Two products absent from that feed retain their earlier descriptions. This is a design preview: **accounts, checkout, payment and orders are browser simulations**, not live WooCommerce transactions.
+## Install on staging
 
-## Deploy on Vercel
+1. Sign in to [the staging dashboard](https://johe.in/venture/wp-admin/). Confirm both site addresses belong to the staging instance under `/venture/`. Verify the backup, separate database, outgoing mail capture, disabled live fulfilment and sandbox-only gateways. Do not use live credentials for tests.
+2. Check PHP 8.1 or newer, a WordPress version supported by the installed WooCommerce release, active WooCommerce, INR and the assigned Shop, Cart, Checkout and My Account pages. Keep the existing checkout block or shortcode and its Easebuzz plugin.
+3. In **Appearance → Themes → Add New Theme → Upload Theme**, select **johe-theme.zip**. Choose **Install Now** and **Activate**. Retain the prior theme. Upload only the built theme archive, never a GitHub source archive.
+4. Check **Settings → Reading**. Use a static home and the intended Posts page for Journal. The homepage template supplies the approved layout and does not render a previous page builder homepage. Set the intended posts page or use an empty published Blog or Journal page for the built-in list.
+5. In **Appearance → Customize → JOHÉ storefront**, review slides, hero text, shipping and returns copy, philosophy, favourite product slugs and optional packaging and newsletter media. Existing WordPress images override bundled defaults. Verify **Appearance → Menus** locations Store – Men, Store – Women and Footer – Information. With no assignments, the theme uses the approved category links and common page slugs. Confirm all destinations on this database.
+6. Review the newsletter and wishlist settings below. Purge staging caches and follow [STAGING-TEST-CHECKLIST.md](STAGING-TEST-CHECKLIST.md).
 
-1. Import `Rizzu01/sereva-silver-storefront` and select branch **main**.
-2. Keep **Root Directory** at the repository root. Framework preset: **Other**.
-3. The committed `vercel.json` sets **Output Directory: dist**, skips installation/build, and supplies deep-link fallback. No environment variables or API keys are required.
-4. Deploy, then review `/`, `/shop/`, a product URL, `/cart/`, `/checkout/` and `/my-account/`. A refresh on a product/category path should work.
+## Content and integrations
 
-The preview has `noindex` headers and `robots.txt` blocking indexing. Remove those only for an approved production implementation. Vercel hosting is deliberately left to the client, as requested.
+- Commerce requires WooCommerce. Product titles, SKUs, prices, stock, photos, variations, categories, related items, reviews and customer data come from WordPress and WooCommerce. No static preview catalog is installed. Keep real page content, including Fluent Forms shortcodes or Elementor sections, on the relevant pages. Assign the existing privacy and terms pages. The order tracking page supports the native `[woocommerce_order_tracking]` shortcode.
+- Keep the installed Easebuzz extension. Payment, shipping, taxes, validation, order receipt, login, registration, reset and account endpoints use the store's own configuration. The theme supplies the bag page and drawer. The assigned checkout page still renders through WordPress. If the installed gateway only supports classic checkout, test the existing classic configuration on staging. The theme never switches checkout modes.
+- WPC Smart Wishlist is required for hearts. Verify its assigned wishlist page and guest policy. Choose its remove-on-second-click setting if the desired interaction is a toggle. Without compatible WPC functions, the theme omits the controls. It creates no second list.
+- The quick drawer and detail form use WooCommerce variation data and the approved radio swatches. The swatches plugin can remain active. Its own select replacement and extra product-form fields are not rendered in these forms. Test extensions requiring standard single-product form hooks. Elementor is optional. An Elementor Theme Builder rule replacing the shop or product template can override the approved layout.
+- The cart and order hooks use the WooCommerce session and order CRUD, including HPOS. Packaging adds a non-taxable ₹99 fee in INR. Confirm tax treatment and any existing wrap-fee plugin with the store team. Edit gifts in the bag, including from the checkout header. A PIN checks the WooCommerce shipping zone. Only the full destination and shipping plugin at checkout determine final service and cost.
+- Confirm support details, shipping promises and returns terms with the published policies. The approved Free Shipping and 48-Hour Returns labels are editable. Category group mappings are in `inc/catalog.php`. Match slugs to the existing taxonomy. Missing curated favourites fall back to current catalog items. A missing category destination falls back to Shop. The filter index caches WooCommerce prices and option combinations for up to ten minutes, keyed by product cache version. Profile cold-cache time on the actual catalog. Check tax display and personalised pricing against these catalog prices.
+- Exclude cart, checkout, account, order receipt, WordPress AJAX, WooCommerce AJAX and Store API responses from shared page caching. Bypass cache for signed-in visitors and active WooCommerce or wishlist sessions. Expired cached nonces require a refreshed page. Keep staging private. WordPress and installed SEO plugins own canonical output.
 
-## Local preview
+## Newsletter setup
 
-```sh
-python3 scripts/serve.py --port 3000
-```
+The popup is disabled by default. Check the existing offer under **Marketing → Coupons** before configuration. No coupon is generated or edited. The theme requires an active published percentage coupon for exactly 5%, one use per user, with remaining capacity and no expired date. Review exclusions, stacking, minimum spend and first-order policy. Set its code in the Customizer only after verification. The configured code is checked against previous customer orders at checkout, including guest billing email.
 
-Open `http://localhost:3000`. Use an HTTP server with route fallback; opening the HTML as `file://` does not support the route structure.
+Configure the MailPoet list ID in the same panel or connect the existing provider in a site plugin with the `johe_newsletter_subscribe` filter. The filter takes the initial false value, sanitized email and numeric list ID. It must return boolean true only on a newly confirmed signup and handle duplicates at the provider. The form requires explicit consent, a nonce, an empty honeypot and passes at most five attempts per source IP per 15 minutes. A failed, pending or duplicate signup receives no code. For double opt-in, arrange delivery of the verified coupon in the provider's confirmation automation. Verify the existing provider's consent logging and suppression rules before enabling. No mailing service or coupon on the merchant site was inspected.
 
-## What works in the preview
+## Build and checks
 
-- Luxury homepage; original hierarchy in a desktop mega menu and expandable mobile menu; category discovery, collections, product/tag archives and preserved URLs.
-- Search suggestions/results; shared jewellery categories with gender filters and unisex brooch discovery; separate multi-select size/colour/finish filters; in-stock/out-of-stock choices; source-ranked newest/bestselling and price sorting; load more and preserved pagination paths.
-- All 304 product pages, galleries, zoom, original variation labels, variation-specific price/availability, quantity controls and clear unavailable/out-of-stock states.
-- Product review form with 1–5 star ratings, customer names, review text and average ratings. Reviews persist in the submitting browser and are visible on that device.
-- Browser wishlist, saved comparisons, vertical bag drawer/page, simple-product quick add, quantity/removal, drawer/cart preview coupons (`SEREVA10`), gift-message entry and gift-packaging requests.
-- Checkout validation, sandbox-success/decline UI, local order confirmation and demo order tracking. No gateway or courier is contacted.
-- Account sign-in/registration/reset previews, dashboard, preview orders, address/profile editing and logout. Passwords are discarded; no credential or account is stored.
-- Our Story, Jewellery Care, FAQs, Contact, policy pages, journal/archive layouts and documented holds for legacy/demo pages.
-
-Wishlist, bag, comparison and non-personal preview order summaries persist in localStorage. Account/profile/address and gift-message values exist only in memory. Preview orders retain only whether gift options were requested, never the gift-message text. Contact/checkout address data is not sent or persisted. Use sample details throughout.
-
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `dist/index.html` | Semantic app shell, dialogs and metadata. |
-| `dist/style.css` | Extracted colour tokens, reusable components, responsive styles and reduced-motion rules. |
-| `dist/store.js` | Routing, templates and browser-only interactions. |
-| `dist/catalog.js` | Public catalog snapshot with product/category/tag mapping. |
-| `dist/variations.js` | 240 variation-specific price and stock records. |
-| `dist/content.js` | Sanitized, adapted content snapshot. |
-| `dist/assets/` | Local images, fonts, licences and explicit missing-photo placeholder. |
-| `vercel.json` | Static deployment and route fallback. |
-| `scripts/check.mjs` | Meaningful DOM interaction and catalog/route checks. |
-
-## Audit and handover
-
-- [Source audit, findings and blockers](docs/AUDIT.md)
-- [Page and feature coverage map — 3,382 entries](docs/page-feature-map.csv)
-- [Machine-readable route inventory](docs/route-inventory.json)
-- [Proposed redirects — none approved or applied](docs/redirect-map.csv)
-- [Design research, tokens and component system](docs/DESIGN.md)
-- [Asset provenance](docs/asset-provenance.csv), [missing product images](docs/missing-product-images.json), and [source pricing issues](docs/catalog-pricing-issues.json)
-- [WordPress/WooCommerce handover](docs/WOOCOMMERCE.md)
-- [Verification and review checklist](docs/VERIFICATION.md)
-
-## Checks
+Run from the repository root with Python 3, PHP, and Node. No build dependencies are needed by WordPress.
 
 ```sh
+python scripts/theme-zip.py
+node --check johe-theme/assets/store.js
 npm ci
 npm run check
 npm test
 ```
 
-Node 24.15+ is recommended for the development-only DOM test dependency. No Node dependency is needed to serve the storefront. Syntax checks and 26 interaction/data/route test groups pass. **Browser layout, touch/keyboard navigation and mobile performance remain unverified:** the managed preview service could not open its browser relay. These are explicitly recorded, not marked as passed.
-
-## Approval boundary
-
-Per the client’s revised instruction, this delivery is the repository for Vercel review. **No staging storefront, live authentication, payment sandbox purchase or WordPress installation is claimed complete.** The later implementation must use native WooCommerce sessions, inventory, accounts, taxes, shipping, gateways, order records and email, preserving existing customer/order data. Policy conflicts, Sereva business/contact details, 16 missing product photos, sizing chart and final photography approval remain listed for that stage.
+The builder creates and verifies `johe-theme.zip`. The original preview remains under `dist/` and has separate [historical notes](STATIC-PREVIEW.md). Its catalog, scripts, Vercel configuration, browser state and simulated transactions are outside the theme. See [the test report](TEST-REPORT.md) for local WordPress integration suites. See [production procedure](PRODUCTION-DEPLOYMENT.md) and [rollback](ROLLBACK.md) for future approved changes only.
