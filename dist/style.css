@@ -3487,12 +3487,12 @@ html {
   .header .main-nav, .header.is-compact .main-nav { grid-template-columns: 1fr 54px 54px 138px 54px 54px 1fr; column-gap: 14px; }
 }
 
-/* Balanced logo breathing room within the existing header height. */
-.header .wordmark { box-sizing: border-box; padding-block: 12px; }
-.header .wordmark img { height: 86px; }
-.header.is-compact .wordmark img { height: 56px; }
+/* Preserve original logo dimensions and add vertical breathing room. */
+.header .wordmark { box-sizing: border-box; padding-block: 12px; height: 146px; }
+.header .masthead { height: 146px; }
+.header.is-compact .wordmark, .header.is-compact .masthead { height: 118px; }
 @media (max-width: 760px) {
-  .header .wordmark { padding-block: 10px; }
-  .header .wordmark img { height: 64px; }
-  .header.is-compact .wordmark img { height: 48px; }
+  .header .wordmark { padding-block: 10px; height: 121px; }
+  .header .masthead { height: 121px; }
+  .header.is-compact .wordmark, .header.is-compact .masthead { height: 101px; }
 }
