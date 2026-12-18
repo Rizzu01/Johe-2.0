@@ -3486,3 +3486,13 @@ html {
   .header .header-search span { display: none; }
   .header .main-nav, .header.is-compact .main-nav { grid-template-columns: 1fr 54px 54px 138px 54px 54px 1fr; column-gap: 14px; }
 }
+
+/* Balanced logo breathing room within the existing header height. */
+.header .wordmark { box-sizing: border-box; padding-block: 12px; }
+.header .wordmark img { height: 86px; }
+.header.is-compact .wordmark img { height: 56px; }
+@media (max-width: 760px) {
+  .header .wordmark { padding-block: 10px; }
+  .header .wordmark img { height: 64px; }
+  .header.is-compact .wordmark img { height: 48px; }
+}
