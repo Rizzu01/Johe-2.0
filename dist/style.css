@@ -3446,3 +3446,15 @@ html {
 .detail-wish svg { width: 23px; height: 23px; fill: none; stroke: currentColor; transition: fill 180ms ease, stroke 180ms ease; }
 .detail-wish[aria-pressed="true"] svg { fill: #d92335; stroke: #d92335; }
 @media (max-width: 760px) { .detail-wish { top: 10px; right: 10px; } }
+
+/* Gentle wishlist feedback on selection and removal. */
+@media (prefers-reduced-motion: no-preference) {
+  .detail-wish { transition: transform 160ms ease; }
+  .detail-wish:active { transform: scale(.94); }
+  .detail-wish[aria-pressed="true"] svg { animation: detail-heart-save 360ms cubic-bezier(.22,1,.36,1); }
+  @keyframes detail-heart-save {
+    0% { transform: scale(.94); }
+    45% { transform: scale(1.16); }
+    100% { transform: scale(1); }
+  }
+}
