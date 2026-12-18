@@ -3424,3 +3424,17 @@ html {
   .mega-toggle svg { transition: transform 350ms ease-in-out; }
   .mega-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 }
+
+/* Align the Store mega menu's Shop all products label and arrow. */
+.mega-menu a[href="/shop/"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.5;
+}
+.mega-menu a[href="/shop/"] svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
