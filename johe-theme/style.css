@@ -1,0 +1,59 @@
+/*
+Theme Name: JOHE
+Description: JOHÉ silver storefront for WooCommerce.
+Version: 1.0.0
+Requires at least: 6.6
+Requires PHP: 8.1
+Text Domain: johe
+*/
+
+/* Preserve the storefront components where WooCommerce also styles buttons and prices. */
+.johe-links { list-style:none; padding:0; margin:0 }
+.johe-links li { display:contents }
+.admin-bar .header { top:var(--wp-admin--admin-bar--height,32px) }
+.filters[hidden], .newsletter[hidden], [data-wish-count]:empty { display:none }
+.johe-native, .johe-reviews, .prose { overflow-wrap:anywhere }
+.johe-native h2,.johe-native h3,.johe-reviews h2 { font-size:clamp(24px,3vw,34px);margin-block:18px }
+.johe-native .woocommerce :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select),
+.johe-reviews textarea { border:1px solid var(--line); padding:12px; max-width:100% }
+.johe-native :is(.woocommerce-MyAccount-navigation,.woocommerce-MyAccount-content,.woocommerce-form) { padding:24px; border:1px solid var(--line);border-radius:0 }
+.johe-native .woocommerce-MyAccount-navigation ul { list-style:none;padding:0 }
+.johe-native .woocommerce-MyAccount-navigation a { display:block; padding:10px; border-bottom:1px solid var(--line) }
+.johe-native .is-active a, .johe-native a:hover { color:var(--brand);text-decoration:underline }
+.johe-native .woocommerce::after { display:block;clear:both;content:"" }
+.johe-native .woocommerce .button, .johe-native .wc-block-components-button,
+.johe-reviews #respond input#submit, .single-product #product-form .button,
+.woocommerce #drawer .button:not(.outline), .single-product .mobile-purchase .button,
+.woocommerce .newsletter .button, .woocommerce .filters .button {
+  background:var(--brand);color:white;border-radius:0;border:none;min-height:48px;
+  padding:12px 20px;font-family:var(--sans);font-size:13px;font-weight:500
+}
+.woocommerce .load-more .button,.woocommerce #drawer .button.outline { background:white;color:var(--brand);border:1px solid var(--brand);border-radius:0;padding:14px 24px }
+#johe-cart .button, #drawer .order-summary .button { background:var(--brand);color:white;border-radius:0 }
+.woocommerce .quantity .button,.quantity button { color:var(--brand) }
+.woocommerce .product-summary .stock { color:inherit;display:inline }
+.woocommerce .product-layout .gallery { margin:0 }
+.woocommerce .product-layout .gallery img { border:none }
+.product-price ins, .detail-price ins { text-decoration:none }
+.product-summary .option:has(input:disabled) { opacity:.4;text-decoration:line-through }
+.product-summary .option span { display:flex;gap:6px;align-items:center }
+.product-summary [type=reset], #quick-form [type=reset] { margin-bottom:10px }
+.product-summary table { width:100%;text-align:left }
+.product-summary th { font-weight:600 }
+.product-summary td, .product-summary th { padding:5px }
+.product-card .woosw-btn, .gallery-image-wrap .woosw-btn { padding:0!important;border:0!important;font-size:0!important }
+.icon-button.woosw-added svg,.icon-button.woosw-btn[aria-pressed=true] svg { fill:#d92335;stroke:#d92335 }
+@media(prefers-reduced-motion:no-preference) {
+  .product-fav[aria-pressed=true] svg { animation:detail-heart-save .36s ease }
+}
+#newsletter-form input[type=checkbox] { min-height:auto;width:auto;accent-color:var(--brand) }
+#newsletter-form label { font-size:12px }
+#newsletter-code { text-transform:uppercase }
+#drawer .toast { position:sticky;bottom:20px;left:10px;transform:none;max-width:95%;margin:auto }
+.johe-reviews { max-width:1000px }
+.johe-reviews textarea { width:100% }
+.johe-native .wc-block-components-form .wc-block-components-text-input input { padding:1.5em .5em .5em }
+@media(max-width:760px) {
+  .johe-native .woocommerce-MyAccount-content,.johe-native .woocommerce-MyAccount-navigation { width:100%;padding:12px;float:none }
+  .johe-native .woocommerce-MyAccount-navigation { margin-bottom:24px }
+}

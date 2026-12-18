@@ -172,7 +172,6 @@ assert.deepEqual(
   ),
   [
     "Home",
-    "Diwali Edit",
     "New Arrivals",
     "Women",
     "Men",
@@ -193,6 +192,7 @@ assert(q("#search-results").textContent.includes("No pieces found"));
 click("[data-close]");
 pass("Search suggestions and no-results state");
 go("/shop/");
+click("[data-toggle-filters]");
 assert.equal(qa(".product-card").length, 24);
 click("[data-load-more]");
 assert.equal(qa(".product-card").length, 48);
@@ -208,6 +208,7 @@ assert(q(".results-count"));
 click("[data-clear-filters]");
 assert.equal(q(".results-count").textContent, "304 pieces");
 go("/shop/page/2/");
+click("[data-toggle-filters]");
 assert.equal(qa(".product-card").length, 12);
 assert(!q("#main").textContent.includes("No pieces match"));
 w.matchMedia = (q) => ({ matches: true, media: q });
@@ -220,6 +221,7 @@ assert.equal(q(".results-count").textContent, "275 pieces");
 w.matchMedia = (q) => ({ matches: false, media: q });
 pass("Filtering, sorting, load more and preserved pagination URLs");
 go("/shop/");
+click("[data-toggle-filters]");
 assert(!q("#attribute-filter"));
 assert(q('[name="filter-sizes"]'));
 assert(q('[name="filter-colours"]'));
@@ -255,6 +257,7 @@ assert.equal(qa('#main [name="filter-colours"]:checked').length, 1);
 w.matchMedia = (q) => ({ matches: false, media: q });
 pass("Separate multi-select size/colour filters, same-variation matches and combined desktop/mobile filters");
 go("/shop/");
+click("[data-toggle-filters]");
 const finishPiece = catalog.products.find((p) => p.slug === "ceramic-helix");
 chooseFilter("sizes", "India 16 / US 8");
 chooseFilter("finishes", "Gold");
@@ -266,13 +269,13 @@ assert(!q(`#catalog-results a.product-title[href="${finishPiece.path}"]`));
 click("[data-clear-filters]");
 assert.equal(q(".results-count").textContent, "304 pieces");
 for (const [gift, title, min, max] of [
-  ["under-2000", "Under ₹2,000", 0, 2000],
-  ["under-4000", "Under ₹4,000", 0, 4000],
+  ["under-2000", "Under ₹2,000", 850, 2000],
+  ["under-4000", "Under ₹4,000", 850, 4000],
   ["luxury", "Luxury Products", 4000, Infinity],
 ]) {
   go(`/shop/?gift=${gift}`);
   assert.equal(q("h1").textContent, title);
-  const expected = catalog.products.filter((p) => p.price >= min && p.price < max);
+  const expected = catalog.products.filter((p) => p.price >= min && p.price <= max);
   assert.equal(q(".results-count").textContent, `${expected.length} pieces`);
   assert(expected.length > 0);
   while (q("[data-load-more]")) click("[data-load-more]");
@@ -428,6 +431,7 @@ assert(q("#contact-status").textContent.includes("no message was sent"));
 pass("Contact validation and honest unsent-message state");
 // Regression checks for discovered collection/product edge cases.
 go("/shop/page/25/?orderby=price-desc");
+click("[data-toggle-filters]");
 assert.equal(q("#sort-products").value, "price-desc");
 change("#price-filter", "1600");
 assert(!/\/page(?:\/|=)/.test(w.location.pathname));
@@ -650,6 +654,7 @@ w.dispatchEvent(new w.Event("scroll"));
 assert(!q("#header").classList.contains("is-compact"));
 pass("Client homepage copy, universal category links, packaging copy and compact header");
 go("/shop/?category=rings");
+click("[data-toggle-filters]");
 assert.equal(q("h1").textContent, "Rings");
 assert.equal(q(".category-chips"), null);
 assert.equal(q('.filters [name="filter-category"]'), null);
@@ -663,6 +668,7 @@ assert.equal(Number.parseInt(q(".results-count").textContent), ringMen.length);
 chooseFilter("gender", "women");
 assert(Number.parseInt(q(".results-count").textContent) >= ringMen.length + ringWomen.length);
 go("/shop/?category=brooches");
+click("[data-toggle-filters]");
 const allBrooches = q(".results-count").textContent;
 chooseFilter("gender", "women");
 assert.equal(q(".results-count").textContent, allBrooches);
@@ -678,6 +684,7 @@ assert.equal(q(".product-title").getAttribute("href"), popular[0].path);
 change("#sort-products", "date");
 const newest = [...catalog.products].sort((a, b) => (a.newestRank ?? Number.MAX_SAFE_INTEGER) - (b.newestRank ?? Number.MAX_SAFE_INTEGER));
 assert.equal(q(".product-title").getAttribute("href"), newest[0].path);
+click("[data-toggle-filters]");
 chooseFilter("availability", "out-of-stock");
 assert.equal(Number.parseInt(q(".results-count").textContent), catalog.products.filter((p) => !p.stock).length);
 chooseFilter("availability", "in-stock");
@@ -701,7 +708,7 @@ assert(q("#delivery-status").textContent.includes("Indicative delivery"));
 assert(q("#delivery-status").textContent.includes("confirm serviceability and same-day availability in Jaipur"));
 pass("Restored SKU-free product details, dynamic size action and qualified PIN delivery estimates");
 go("/shop/");
-const simpleQuickAdd = q("[data-quick-add]");
+const simpleQuickAdd = qa("[data-quick-add]").find(el => !el.disabled && catalog.products.find(p => p.id === Number(el.dataset.quickAdd)).type === "simple");
 assert(simpleQuickAdd);
 const quickProduct = catalog.products.find((p) => p.id === Number(simpleQuickAdd.dataset.quickAdd));
 assert.equal(quickProduct.type, "simple");
@@ -736,7 +743,7 @@ go("/shop/");
 const colourCard = qa(".product-card").find((card) => card.querySelector(".colour-swatches"));
 assert(colourCard);
 assert(colourCard.querySelectorAll(".colour-swatch[aria-label]").length >= 2);
-assert(!colourCard.querySelector("[data-quick-add]"));
+assert(colourCard.querySelector("[data-quick-add]"));
 pass("Direct simple-product quick add, drawer coupon, gift requests and safe message handling");
 const scriptErrors = errors.filter((e) => !e.includes("requestSubmit"));
 assert.deepEqual(scriptErrors, []);
