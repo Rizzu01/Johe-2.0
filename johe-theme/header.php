@@ -31,11 +31,8 @@
 <?php if ( johe_wishlist() ) : ?>
 <a class="icon-button header-wishlist" href="<?php echo esc_url( johe_link( 'wishlist' ) ); ?>" aria-label="Wishlist">
 <?php johe_icon( 'heart' ); ?>
-<span class="count">
-<span data-wish-count>
-<?php echo absint( WPCleverWoosw::get_count() ); ?>
-</span>
-</span>
+<?php $wish_count = absint( WPCleverWoosw::get_count() ); ?>
+<span class="count" data-wish-count <?php echo $wish_count ? '' : 'hidden'; ?>><?php echo $wish_count; ?></span>
 </a>
 <?php endif; ?>
 <button class="icon-button" data-open="bag" aria-label="Shopping bag, <?php echo absint( $count ); ?> items">

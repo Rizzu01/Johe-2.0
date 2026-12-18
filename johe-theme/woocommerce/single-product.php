@@ -26,7 +26,7 @@ while ( have_posts() ) :
 	<h1><?php the_title(); ?></h1>
 	<p class="detail-price" id="detail-price"><?php echo $price; ?></p>
 	<p class="tax-note"><?php echo esc_html( WC()->cart->display_prices_including_tax() ? 'Inclusive of all taxes. ' : '' ); ?>Prices in <?php echo esc_html( get_woocommerce_currency() ); ?>.</p>
-	<div class="stock-line" id="stock-state"><span class="stock-dot"></span><?php echo wp_kses_post( wc_get_stock_html( $product ) ?: 'In stock' ); ?></div>
+	<div class="stock-line" id="stock-state"><span class="stock-dot" aria-hidden="true"></span><?php echo wp_kses_post( wc_get_stock_html( $product ) ?: ( $product->is_in_stock() ? 'In stock' : 'Out of stock' ) ); ?></div>
 	<div class="description"><?php echo apply_filters( 'woocommerce_short_description', $product->get_short_description() ?: wp_trim_words( $product->get_description(), 30 ) ); ?></div>
 	<?php if ( $product->is_type( array( 'simple', 'variable' ) ) ) {
 		johe_purchase( $product );

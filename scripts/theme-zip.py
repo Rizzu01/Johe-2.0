@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
 theme = root / "johe-theme"
-target = Path(argv[1] if len(argv) > 1 else "johe-theme-v2.zip")
+target = Path(argv[1] if len(argv) > 1 else "johe-theme-v3.zip")
 allowed = {
     ".": {".php", ".css", ".png"},
     "inc": {".php"},
@@ -36,7 +36,7 @@ for name in ["index.php", "functions.php", "style.css", "header.php", "footer.ph
              "woocommerce/archive-product.php", "woocommerce/single-product.php"]:
     assert files["johe-theme/" + name]
 assert b"Theme Name: JOHE" in files["johe-theme/style.css"]
-assert b"Version: 2.0.0" in files["johe-theme/style.css"]
+assert b"Version: 3.0.0" in files["johe-theme/style.css"]
 with ZipFile(target, "w") as archive:
     for name, data in files.items():
         info = ZipInfo(name)

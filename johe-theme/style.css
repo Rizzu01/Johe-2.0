@@ -1,7 +1,7 @@
 /*
 Theme Name: JOHE
 Description: JOHÉ silver storefront for WooCommerce.
-Version: 2.0.0
+Version: 3.0.0
 Requires at least: 6.6
 Requires PHP: 8.1
 Text Domain: johe
@@ -33,6 +33,17 @@ Text Domain: johe
 .woocommerce .product-layout .gallery { margin:0 }
 .woocommerce .product-layout .gallery img { border:none }
 .product-price ins, .detail-price ins { text-decoration:none }
+.screen-reader-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.screen-reader-text:focus { position: static; width: auto; height: auto; margin: 0; clip-path: none }
 .product-summary .option:has(input:disabled) { opacity:.4;text-decoration:line-through }
 .product-summary .option span { display:flex;gap:6px;align-items:center }
 .product-summary [type=reset], #quick-form [type=reset] { margin-bottom:10px }

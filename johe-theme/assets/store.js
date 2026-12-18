@@ -114,6 +114,23 @@ function setPhoto(image, url) {
   if (image.closest("[data-zoom]")) image.closest("[data-zoom]").dataset.full = url;
 }
 
+const originalPhotos = new WeakMap();
+function showVariationPhoto(image, url) {
+  if (!image) return;
+  const zoom = image.closest("[data-zoom]");
+  if (!originalPhotos.has(image)) {
+    originalPhotos.set(image, { src: image.getAttribute("src"), srcset: image.getAttribute("srcset"), full: zoom?.dataset.full });
+  }
+  if (url) {
+    setPhoto(image, url);
+    return;
+  }
+  const original = originalPhotos.get(image);
+  if (original.srcset !== null) image.setAttribute("srcset", original.srcset);
+  image.setAttribute("src", original.src);
+  if (zoom) zoom.dataset.full = original.full || "";
+}
+
 function selection(form) {
   const radios = $$('input[type="radio"]', form);
   if (!radios.length) return;
@@ -130,10 +147,7 @@ function selection(form) {
   const image = $(quick ? ".quick-preview img" : ".gallery-main img");
   price.dataset.base ||= price.innerHTML;
   price.innerHTML = choice?.price || price.dataset.base;
-  if (image) {
-    image.dataset.base ||= image.src;
-    setPhoto(image, choice?.image || image.dataset.base);
-  }
+  showVariationPhoto(image, choice?.image);
   form.elements.variation.value = choice?.id || "0";
   const submit = $('button[type="submit"]', form);
   submit.disabled = !choice;
@@ -141,6 +155,8 @@ function selection(form) {
   const prompt = missing?.querySelector("legend")?.firstChild.textContent.trim();
   if (!quick) {
     submit.firstChild.textContent = choice ? "Add to Bag " : prompt ? "Select Your " + prompt + " " : "Unavailable ";
+    const mobileLabel = $("[data-mobile-add]")?.firstChild;
+    if (mobileLabel) mobileLabel.textContent = submit.firstChild.textContent;
     $("#mobile-price").innerHTML = price.innerHTML;
     $("#mobile-selection").textContent = selected.map(input => input.parentElement.textContent.trim()).join(" / ") || "Select your options";
     const sku = $("#johe-sku");
@@ -325,7 +341,10 @@ function syncHearts() {
 const watch = new MutationObserver(syncHearts);
 $$(".icon-button.woosw-btn").forEach(b => watch.observe(b, { attributes: true, attributeFilter: ["class"] }));
 if (window.jQuery) window.jQuery(document.body).on("woosw_change_count woosw_load_count", (_, n) => {
-  $$("[data-wish-count]").forEach(el => el.textContent = n);
+  $$("[data-wish-count]").forEach(el => {
+    el.textContent = n;
+    if (el.classList.contains("count")) el.hidden = Number(n) === 0;
+  });
   syncHearts();
 });
 syncHearts();
