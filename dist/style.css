@@ -1333,7 +1333,7 @@ button:disabled {
 }
 .detail-accordions {
   margin-top: 25px;
-  border-top: 1px solid var(--line);
+  border-top: 0;
 }
 .detail-accordions details {
   border-bottom: 1px solid var(--line);
