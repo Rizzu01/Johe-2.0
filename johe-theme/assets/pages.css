@@ -1,0 +1,121 @@
+/* Only enqueued for the About and My Account templates. */
+.johe-store-page #main {
+  color: var(--ink);
+  font: 14px/1.6 var(--sans);
+}
+.johe-store-page #main :is(h1,h2,h3) {
+  font-family: var(--serif);
+  font-weight: 400;
+  color: inherit;
+  text-transform: none;
+}
+.johe-store-page #main .about-split .text-link { margin-top: 24px }
+.johe-store-page #main .about-split img { height: auto; object-fit: cover }
+.johe-account .woocommerce::before,
+.johe-account .woocommerce::after { display: none }
+#main .johe-account :is(.woocommerce-message,.woocommerce-info,.woocommerce-error) {
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 2px solid var(--brand);
+  padding: 16px 18px;
+  margin: 0 0 20px;
+  font: 12px/1.6 var(--sans);
+  overflow-wrap: anywhere;
+}
+#main .johe-account :is(.woocommerce-message,.woocommerce-info,.woocommerce-error)::before { content: none }
+#main .johe-account :is(.woocommerce-info,.woocommerce-message) .button { float: right; margin: 0 0 10px 15px }
+#main .johe-account .woocommerce-error { color: var(--brand) }
+#main .johe-account form.auth-form {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#main .johe-account .auth-form label.field {
+  display: flex;
+  line-height: 1.5;
+  font-weight: 400;
+}
+#main .johe-account .auth-form input:not([type=hidden],[type=checkbox]),
+#main .johe-account .lost_reset_password .input-text,
+#main .johe-account .account-main :is(input.input-text, select, textarea) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 47px;
+  padding: 12px;
+  margin: 0;
+  border: 1px solid #ddd;
+  border-radius: 0;
+  color: var(--ink);
+  background: white;
+  font: 12px/1.5 var(--sans);
+}
+#main .johe-account .password-input { width: 100% }
+#main .johe-account .auth-form .password-input input { padding-right: 44px }
+#main .johe-account .auth-form .form-footer label { display: flex; margin: 0; line-height: 1.5 }
+#main .johe-account .form-footer input[type=checkbox] { width: auto; margin: 0 }
+#main .johe-account .button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  padding: 14px 25px;
+  color: white;
+  background: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: 0;
+  font: 400 11px/1.5 var(--sans);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  float: none;
+}
+#main .johe-account .button:hover { background: color-mix(in srgb,var(--brand) 88%,black) }
+#main .johe-account .auth-wrap .button { width: 100% }
+#main .johe-account .auth-tabs a { text-decoration: none }
+#main .johe-account :is(.woocommerce-privacy-policy-text,.lost_reset_password > p:first-child) {
+  margin-bottom: 20px;
+  font-size: 11px;
+  color: #666;
+}
+#main .johe-account .woocommerce-privacy-policy-text a { text-decoration: underline }
+#main .johe-account .lost_reset_password .form-row {
+  width: 100%;
+  margin: 0 0 20px;
+  padding: 0;
+  float: none;
+}
+#main .johe-account :is(.lost_reset_password,.account-main) .form-row label {
+  font-size: 10px;
+  margin-bottom: 7px;
+  line-height: 1.5;
+}
+#main .johe-account :is(.account-nav,.account-main) {
+  float: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+#main .johe-account :is(.account-layout > div,.dashboard-cards a) { min-width: 0; overflow-wrap: anywhere }
+#main .johe-account .account-nav a { color: var(--ink); text-decoration: none }
+#main .johe-account .account-nav a:is(.active,:hover) { color: var(--brand); background: var(--surface) }
+#main .johe-account .account-main :is(h3,legend) { font: 400 24px/1.3 var(--serif); margin: 12px 0 }
+#main .johe-account .account-main fieldset { border: 1px solid var(--line); margin: 20px 0; padding: 12px }
+#main .johe-account .account-main table { border-radius: 0; font-size: 12px }
+#main .johe-account .account-main table .button { min-height: 36px; padding: 8px 12px; margin: 2px }
+#main .johe-account .account-main .address { margin-bottom: 20px }
+#main .johe-account .account-main address { font-style: normal; font-size: 12px }
+#main .johe-account .woocommerce-Address .edit { text-decoration: underline }
+@media (max-width: 760px) {
+  #main .johe-account :is(.woocommerce-info,.woocommerce-message) .button { display: flex; float: none; margin: 0 0 12px }
+  #main .johe-account .auth-form input:not([type=hidden],[type=checkbox]),
+  #main .johe-account .lost_reset_password .input-text,
+  #main .johe-account .account-main :is(input.input-text,select,textarea) { font-size: 16px }
+  #main .johe-account .account-nav { border-bottom: 1px solid var(--line) }
+  #main .johe-account .account-nav a { flex-shrink: 0 }
+  #main .johe-account .dashboard-cards { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  #main .johe-account .account-main .form-row { width: 100%; float: none }
+}

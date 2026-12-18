@@ -99,24 +99,37 @@ function johe_link( $slug ) {
 	return home_url( '/' . $slug . '/' );
 }
 
-function johe_menu( $group, $mobile = false ) {
-	if ( has_nav_menu( $group ) ) {
-		wp_nav_menu( array( 'theme_location' => $group, 'container' => false, 'depth' => 1, 'menu_class' => 'johe-links' ) );
-		return;
-	}
-	$keys = 'men' === $group ? array( 'brooches', 'chains', 'rings', 'bracelets' ) :
-		( $mobile ? array( 'pendants', 'bracelets', 'earrings', 'rings', 'chains', 'brooches' ) : array( 'pendants', 'rings', 'earrings', 'bracelets', 'chains', 'brooches' ) );
+// Always render product terms. WordPress can migrate an old primary menu to
+// a new theme location, so Store deliberately has no wp_nav_menu fallback.
+function johe_store_links( $group, $mobile = false ) {
+	$men = array(
+		'brooches' => 'brooches-men',
+		'chains' => 'chain-men',
+		'rings' => 'rings-men',
+		'bracelets' => 'bracelets-men',
+	);
+	$women = array(
+		'pendants' => 'pendants-pendants-sets-women',
+		'rings' => 'rings-women',
+		'earrings' => 'earrings-women',
+		'bracelets' => 'bracelets-kadas-women',
+		'chains' => 'chains-women',
+		'brooches' => 'brooches-men',
+	);
+	$links = 'men' === $group ? $men : $women;
+	$keys  = $mobile && 'women' === $group
+		? array( 'pendants', 'bracelets', 'earrings', 'rings', 'chains', 'brooches' )
+		: array_keys( $links );
 	foreach ( $keys as $key ) {
-		[ $label, $slugs ] = johe_categories()[ $key ];
-		$url = 'brooches' === $key ? add_query_arg( 'category', $key, johe_link( 'shop' ) ) :
-			johe_link( 'product-category/' . ( 'men' === $group ? reset( $slugs ) : end( $slugs ) ) );
+		$label = johe_categories()[ $key ][0];
+		$url   = johe_link( 'product-category/' . $links[ $key ] );
 		printf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( $label ) );
 	}
 }
 
-function johe_journal( $posts ) {
+function johe_journal( $posts, $homepage = false ) {
 	$photos = array( 'pendant', 'earrings', 'ring' );
-	echo '<div class="journal-grid">';
+	echo $homepage ? '<div class="journal-grid johe-journal">' : '<div class="journal-grid">';
 	foreach ( array_values( $posts ) as $i => $story ) {
 		$url = get_permalink( $story );
 		?>
@@ -127,8 +140,11 @@ function johe_journal( $posts ) {
 			} else { ?>
 				<img loading="lazy" src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-' . $photos[ $i % 3 ] . '.webp' ) ); ?>" alt="<?php echo esc_attr( get_the_title( $story ) ); ?>">
 			<?php } ?></a>
-			<div><p class="eyebrow"><?php echo esc_html( get_the_date( '', $story ) ); ?></p>
+			<div class="journal-copy"><p class="eyebrow"><?php echo esc_html( get_the_date( '', $story ) ); ?></p>
 			<h3><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( get_the_title( $story ) ); ?></a></h3>
+			<?php if ( $homepage && has_excerpt( $story ) && ! post_password_required( $story ) ) : ?>
+				<p class="journal-description"><?php echo esc_html( wp_trim_words( get_the_excerpt( $story ), 22 ) ); ?></p>
+			<?php endif; ?>
 			<a class="text-link" href="<?php echo esc_url( $url ); ?>">Read the story <?php johe_icon( 'arrow' ); ?></a></div>
 		</article>
 		<?php

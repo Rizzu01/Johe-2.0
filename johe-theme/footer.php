@@ -9,7 +9,9 @@
 </div>
 <div class="footer-links">
 <h2>Information</h2>
-<?php if ( has_nav_menu( 'information' ) ) { johe_menu( 'information' ); } else { ?>
+<?php if ( has_nav_menu( 'information' ) ) {
+	wp_nav_menu( array( 'theme_location' => 'information', 'container' => false, 'depth' => 1, 'menu_class' => 'johe-links', 'fallback_cb' => false ) );
+} else { ?>
 <a href="<?php echo esc_url( johe_link( 'privacy-policy' ) ); ?>">Privacy Policy</a>
 <a href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Refund Policy</a>
 <a href="<?php echo esc_url( johe_link( 'term-and-conditions' ) ); ?>">Terms & Conditions</a>
@@ -47,12 +49,12 @@
 <details>
 <summary>Women</summary>
 <a href="<?php echo esc_url( johe_link( 'product-category/women' ) ); ?>">Shop all Women</a>
-<?php johe_menu( 'women', true ); ?>
+<?php johe_store_links( 'women', true ); ?>
 </details>
 <details>
 <summary>Men</summary>
 <a href="<?php echo esc_url( johe_link( 'product-category/men' ) ); ?>">Shop all Men</a>
-<?php johe_menu( 'men', true ); ?>
+<?php johe_store_links( 'men', true ); ?>
 </details>
 <a href="<?php echo esc_url( johe_link( 'shop' ) ); ?>">Shop All</a>
 <a href="<?php echo esc_url( johe_link( 'about-us' ) ); ?>">About Us</a>

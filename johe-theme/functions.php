@@ -1,7 +1,7 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-foreach ( array( 'view', 'catalog', 'product', 'cart', 'newsletter', 'ajax' ) as $johe_module ) {
+foreach ( array( 'view', 'pages', 'catalog', 'product', 'cart', 'newsletter', 'ajax' ) as $johe_module ) {
 	require_once __DIR__ . '/inc/' . $johe_module . '.php';
 }
 
@@ -10,7 +10,7 @@ add_action( 'after_setup_theme', function () {
 		add_theme_support( $feature );
 	}
 	add_theme_support( 'html5', array( 'search-form', 'comment-form', 'comment-list', 'style', 'script', 'gallery', 'caption' ) );
-	register_nav_menus( array( 'men' => 'Store – Men', 'women' => 'Store – Women', 'information' => 'Footer – Information' ) );
+	register_nav_menu( 'information', 'Footer – Information' );
 } );
 
 add_action( 'wp_enqueue_scripts', function () {

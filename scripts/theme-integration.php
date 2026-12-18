@@ -44,3 +44,22 @@ johe_expect( 'yes' === $order->get_meta( '_johe_packaging' ) && str_repeat( 'é'
 johe_save_gift( false, '' );
 johe_order_gift( $order );
 johe_expect( ! $order->get_meta( '_johe_packaging' ) && ! $order->get_meta( '_johe_message' ), 'Clearing gift from draft order' );
+
+// Exercise URL handling without a second HTTP request or a database update.
+$old_query = $GLOBALS['wp_query'];
+foreach ( array( 'my-account' => 'account', 'about-us' => 'about-us', 'contact' => '' ) as $slug => $expected ) {
+	$page = get_page_by_path( $slug );
+	$GLOBALS['wp_query'] = new WP_Query( array( 'page_id' => $page->ID ) );
+	johe_expect( $expected === johe_store_page(), 'Template selection for ' . $slug );
+	$requested = home_url( '/' . $slug . '/' );
+	$escaped   = str_replace( '/venture/', '/', $requested );
+	$actual    = apply_filters( 'redirect_canonical', $escaped, $requested );
+	johe_expect( $actual === ( $expected ? false : $escaped ), 'Subdirectory redirect scope for ' . $slug );
+	$other = home_url( '/shop/' );
+	johe_expect( $other === apply_filters( 'redirect_canonical', $other, $requested ), 'Other redirects preserved for ' . $slug );
+}
+$GLOBALS['wp_query'] = $old_query;
+
+$_GET['mode'] = 'register';
+add_filter( 'pre_option_woocommerce_enable_myaccount_registration', function () { return 'no'; } );
+johe_expect( ! johe_register_mode(), 'Disabled registration cannot be enabled by query string' );

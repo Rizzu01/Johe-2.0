@@ -159,9 +159,9 @@
 <h2>The JOHE Journal</h2>
 </div>
 </div>
-<?php johe_journal( get_posts( array( 'numberposts' => 3 ) ) ); ?>
-<div style="display:flex;justify-content:center;margin-top:32px">
-<a class="text-link" href="<?php echo esc_url( johe_link( 'blog' ) ); ?>" style="display:inline-flex;align-items:center;gap:12px;white-space:nowrap">View all articles <?php johe_icon( 'arrow' ); ?>
+<?php johe_journal( get_posts( array( 'numberposts' => 3 ) ), true ); ?>
+<div class="journal-archive-link">
+<a class="text-link" href="<?php echo esc_url( johe_link( 'blog' ) ); ?>">View all articles <?php johe_icon( 'arrow' ); ?>
 </a>
 </div>
 </div>

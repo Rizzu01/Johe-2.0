@@ -62,13 +62,13 @@
 <h3>
 <a href="<?php echo esc_url( johe_link( 'product-category/men' ) ); ?>">Men</a>
 </h3>
-<?php johe_menu( 'men' ); ?>
+<?php johe_store_links( 'men' ); ?>
 </div>
 <div>
 <h3>
 <a href="<?php echo esc_url( johe_link( 'product-category/women' ) ); ?>">Women</a>
 </h3>
-<?php johe_menu( 'women' ); ?>
+<?php johe_store_links( 'women' ); ?>
 </div>
 </div>
 </div>
