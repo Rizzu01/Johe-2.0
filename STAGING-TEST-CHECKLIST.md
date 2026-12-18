@@ -4,12 +4,17 @@ Record the build hash, staging URL, date, tester, theme, WordPress, PHP and plug
 
 ## Installation and environment
 
+- [ ] Confirm JOHE 2.0.0 is active. In an authorized staging session, follow the Account and About links. Verify the final address still includes `/venture/` before using a test login. Capture any redirect chain without credentials or cookies.
+- [ ] If the browser leaves staging, check the staging home and site addresses, WP Staging access rules, rewrite routing and cache layers. Do not change the live pages.
 - [ ] Verify the staging domain and path, database isolation, current backup and previous theme. Enable mail capture and sandbox integrations. Keep indexing disabled on staging.
 - [ ] Follow [installation steps](README.md). Confirm active JOHE, correct page assignments and INR. No imports or plugin deactivations are required.
 - [ ] Check PHP logs, browser console, mixed content, 404s, broken attachment links, REST requests and cookie paths. Verify internal links remain under the staging directory. Repeat permalink, asset and cookie checks on an isolated root-path copy if available.
 
 ## Visual and content review
 
+- [ ] Confirm Store shows The silver edit, Men and Women, with no inherited primary links. Check each WooCommerce term destination and mobile ordering. The information footer remains independently configurable.
+- [ ] Verify the About page uses the pendant image and approved copy. Check that My Account has the new sign-in tabs where registration is allowed. Existing Elementor content on other pages must still render.
+- [ ] Test the Journal with different image proportions, long and short titles and optional excerpts. Confirm the row links align and the archive action remains centered below them.
 - [ ] Compare the approved branch at 390, 760, 820, 1050 and 1440 px. Check centered logo, compact scroll, animated Store menu, keyboard focus, drawer Escape, mobile menus, hero and category motion, hover shine and reduced motion.
 - [ ] Check merchandising, original photos, gifts, packaging, newsletter media, Journal cards and centered View all articles below them. Verify responsive images, missing images, large titles and zero-result layouts.
 - [ ] Check real About, contact form in capture mode, WhatsApp, FAQ, care, privacy, refund, shipping, terms, tracking, Journal, post and 404 links. Review Elementor template conditions and SEO title, canonical and single product schema output.

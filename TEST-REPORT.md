@@ -1,55 +1,46 @@
-# JOHÉ 1.0.0 test report
+# JOHÉ 2.0.0 verification
 
-**Result on 18 December 2026** — Local acceptance checks passed. Merchant staging, real provider settings and Easebuzz sandbox acceptance are outstanding. This is a staging candidate.
+**18 December 2026 · Local pass, authenticated staging acceptance pending**
 
-- Integration branch `development/woocommerce-integration`, audited baseline `a54785162f2e0a0ab659da4e44eb4319c20c446f`.
-- Upload archive `johe-theme.zip`, 1,166,095 bytes, 36 files. SHA-256 `db805cee491e7352aa74824436ecb66114432f68c0f3bf522899214bd0fdcdaa`.
-- Test host was a disposable loopback installation under `/venture/` running Windows, PHP 8.3.38, MySQL 9.6, WordPress 7.2, WooCommerce 11.4.1, WPC Smart Wishlist 6.3.1 and Variation Swatches for WooCommerce 2.7.0. Chrome ran headlessly with Playwright. The database and test-only records were independent of merchant data. Outbound WordPress HTTP and mail were intercepted. The browser was restricted to the local site. No real payment, message, shipment, import or deployment was performed.
+The archive `johe-theme-v2.zip` contains 43 files in one `johe-theme/` folder and is 1,174,574 bytes. SHA-256 is `91a36a887b923017d9fc17405887b7360b746e19f04df6fc57343d5dbfe73e14`.
 
-## Audit and implementation decisions
+## Reference and staging observations
 
-The preview shell loads catalog, variation and editorial snapshots, then routes in the browser. The original preview covers 304 products and 240 variations. Its README and some DOM assertions predate the approved navigation, quick add and price-range changes. The latest rendered branch and conversion brief governed this port. The original preview remains a comparison target.
+The approved main branch at `a54785162f2e0a0ab659da4e44eb4319c20c446f` was inspected before editing. Its storefront JavaScript matched the public Vercel script by Git blob hash. The integration checkout had the same original JavaScript and CSS, which served as the browser comparison source.
 
-| Preview behavior | Theme behavior |
+| Public request | Observed response |
 | --- | --- |
-| Browser navigation, hardcoded root links, header, mega menu, responsive carousel, editorial and Journal | PHP templates with WordPress links, bundled photography, original local fonts and approved component CSS. Posts and media come from WordPress. |
-| Static products, inferred categories, variation options, filter chips, instant client-side sorting and search | WooCommerce archives, grouped categories, option index, URL-backed filters, native ordering, incremental pagination and live suggestions. Filters reload the archive. |
-| Browser cart, fabricated coupons, gift requests and assumed delivery date | Validated WooCommerce cart session and coupons, server fee, order metadata and zone check. No invented arrival date. |
-| Browser-only hearts, local reviews, comparison list and sandbox account/payment | WPC wishlist and WooCommerce reviews, customer, tracking, checkout and order endpoints. No preview account, comparison, order or review data migration. The legacy comparison view is excluded. |
-| Demo contact, policy pages, hardcoded blog stories | Existing WordPress pages, form embeds, posts and a real posts archive. No legal text or testimonials imported. |
-| Local newsletter code reveal | Verified existing coupon and provider confirmation required. The baseline popup contained the logo with no separate model file. Optional newsletter and gift-packaging images can be assigned in the Customizer. |
+| [Staging homepage](https://johe.in/venture/) | WP Staging login screen |
+| [My Account](https://johe.in/venture/my-account/) | WordPress HTTP 301 to the live /my-account/ URL |
+| [About Us](https://johe.in/venture/about-us/) | WordPress HTTP 301 to the live /about-us/ URL |
 
-## Passed locally
+The final pages carried Lamora theme classes, Elementor kit classes and optimized legacy CSS. About Us also identified an Elementor page and legacy homepage template. These were live-site responses. Public inspection could not determine which installation or cache issued the redirect. No hosted settings, database content, Elementor pages or deployments were changed. Confirm routing after the staging upgrade in a fresh authenticated browser. See [the changelog](CHANGELOG.md).
 
-| Area | Evidence |
+## Completed tests
+
+Tests ran under a disposable local `/venture/` installation with WordPress 7.2, WooCommerce 11.4.1, PHP 8.3.38, MySQL 9.6, WPC Smart Wishlist 6.3.1, Variation Swatches 2.7.0 and headless Chrome. External WordPress requests and mail delivery were blocked. The ZIP was installed with WP-CLI over the local copy and reported active version 2.0.0.
+
+| Area | Verified result |
 | --- | --- |
-| Source | All 16 theme PHP files and the PHP integration suite passed syntax checks. Theme JavaScript and browser test syntax passed. Original preview syntax and 27 DOM groups passed after updating stale expectations for the menu, closed filter panel, inclusive boundaries and quick buttons. These 27 groups exercise the preview only. |
-| Archive | Single top-level johe-theme directory, required templates, paths, CRC and byte checks. Installed using WP-CLI over the disposable source copy and verified active JOHE 1.0.0. Reran the browser suite on the installed archive. |
-| WordPress integration | 19 checks passed for inclusive bounds, no-provider behavior, local coupon settings, newsletter rejection paths, session and draft order gift metadata including 100 multibyte characters. |
-| Layout | Compared header, logo, hero, headline, actions, benefits and category bounds against the preview in Chrome at widths 390, 820, 1200 and 1440 px. These matched within one pixel. The story section shifted up by 9 px at 390 and 29 px at 820. The Journal height differed by up to 442 px with one local article. No horizontal overflow in home, listing and product checks at 390, 820 and 1440. No pixel-perfect comparison of real catalog imagery or full device coverage. |
-| Catalog | Desktop and mobile navigation, Escape, AJAX search, search results, category, price sorting, all three gift edits, same-variation matching, mobile filters, loading a second page using a local three-item page size, quick selection, price updates, unavailable option disabling, zoom, PIN zone response. One canonical and one Product schema on the sampled product page. |
-| Session and validation | Simple and variable cart adds from cards and product detail, quantity, removal, persistence, coupon application and removal, invalid nonce, excess stock, missing and mismatched variation, 101-character message rejection. Corrected a form ID collision and gift state surviving last-item removal. The final rerun verified both fixes. |
-| Wishlist | WPC heart selected on detail and persisted on the listing as a guest. No second list. |
-| Guest and block checkout | Invalid email returned HTTP 400. Local Store API submission with the offline bank transfer method reached on-hold and a thank-you page. Verified ₹850 + ₹99 = ₹949 and both gift metadata fields on the HPOS order. |
-| Account and classic checkout | Logged in locally. Submitted the native checkout AJAX request using the classic form nonce. Verified an on-hold order with ₹4,000 product, ₹120 test tax, ₹50 test shipping and ₹99 wrap, total ₹4,269. Confirmed persisted gift details, confirmation page, order history, address book, reset and tracking forms. |
-| Runtime and content | Journal, policy and account pages loaded. No uncaught JavaScript errors in the final theme browser suite. No theme PHP errors observed during final requests. Offline WordPress update checks logged warnings. Initial CLI WooCommerce setup logged a missing pre-install table and translation notice. Verified installed tables, plugin activation and working transactions afterwards. |
+| Syntax and original regression tests | All 22 theme PHP files and the PHP test script passed lint. Node syntax checks passed for the theme and both browser suites. The preview syntax command and all 27 preview DOM groups passed. |
+| PHP integration | 29 checks passed. They cover the earlier 19 commerce checks, route selection and canonical redirect scope for Account, About and Contact, and disabled registration. |
+| Desktop Store | All 14 links matched the expected subdirectory product terms and Shop URL, including both direct Brooches links. Column, label and link geometry matched the approved implementation within one CSS pixel at 820 and 1440 px. The 480 ms reveal transition and Escape behavior passed. |
+| Mobile Store | Approved Men and Women link order matched. Local legacy primary-menu assignments did not replace the category links. |
+| About Us | Full visible text and measured title, photo, section and link geometry matched within one CSS pixel at 320, 390, 820 and 1440 px. Shop stayed in the subdirectory. |
+| Account | Heading, breadcrumb and tab geometry matched at all four widths. Sign-in and registration forms exposed native WooCommerce nonces. Login, dashboard, order history, addresses, account details and nonce-protected logout passed. A separate local run registered a disposable customer, intercepted a reset link without sending email, changed the password, logged in with it and saved updated account details. |
+| Legacy presentation | Local test hooks simulated inherited Elementor classes and CSS, a competing page template and legacy content. Neither affected these two pages. This was a controlled conflict test, not a run of the merchant's plugin stack. |
+| Journal | Three real local posts with mixed source image dimensions, title lengths and optional excerpts passed ratio and CTA checks at all four widths. Desktop and tablet cards matched row height, title and action position, column width and 24 px gaps. Mobile displayed square photos with copy alongside. |
+| Existing store | Both browser suites passed on the installed ZIP. Coverage included search, inclusive gift filters, sorting, stock and variant validation, cart, coupon, gift session clearing, checkout entry, Journal and policy pages. No uncaught page errors in the suites. |
+| Packaging | Required paths and version, one top-level directory, CRC and every archived file verified. Development files and test data are excluded. |
 
-## Still requires staging
+WordPress logged update-check warnings because outbound requests were disabled. WP-CLI noted the already active theme and deprecated status command. No theme runtime errors were observed. Earlier local checkout and order tests are documented in [the v1 report](TEST-REPORT-v1.md). No new payment, shipment, real email or real customer account was used.
 
-- No access to the merchant database, coupon settings, real gallery assets, actual theme-builder conditions, production caches or installed version matrix was used. Test all page and category mappings, customer-specific prices, tax display, wishlist removal and login sync, large variable products, photos and inventory concurrency. Test the actual shipping service, callbacks and notification routing in a sandbox.
-- Easebuzz was not installed locally. No Easebuzz payment or webhook was attempted. Account registration, reset delivery, review moderation, newsletter delivery, double opt-in, duplicate subscriber responses, first-order coupon redemption, contact delivery and production SEO plugin output need provider or staging evidence.
-- Native checkout, account, reviews and existing editable pages use real WooCommerce or plugin markup. Their visual parity with simulated forms is incomplete. Check animation timing, gestures, assistive technology, browser coverage, full responsiveness, loaded performance and production-root behavior on an isolated copy. Verify all integrations that depend on standard loop or add-to-cart hooks because the custom card and purchase forms replace those surfaces.
-- Use the [staging checklist](STAGING-TEST-CHECKLIST.md). No production approval or deployment is implied.
+## Reproduction
 
-## Reproduce the automated suites
+Use the isolated fixture described in the v1 report. Add the product-category hierarchy in `johe-theme/inc/view.php`, About and Contact pages, and three posts with differently proportioned thumbnails and varied text. Assign an existing disposable test customer with order history. Run `npm run check`, `npm test`, and `python scripts/theme-zip.py`. Install the archive and run `wp eval-file scripts/theme-integration.php` with the appropriate WordPress path.
 
-Run the preview and packaging commands in the README. The browser test requires Playwright and local Chrome as development tools. In an isolated loopback store only, activate JOHE, WooCommerce and the two tested wishlist and swatch plugins. Use INR, no tax for the browser suite, pretty permalinks, the standard WooCommerce page slugs, a posts page at blog with an article and a shipping-policy page. Use local test data only. The suites do not seed or import anything.
+With Playwright and Chrome available, set `JOHE_TEST_URL` to the loopback store URL ending in `/venture/`. Use `JOHE_TEST_USER` and `JOHE_TEST_PASSWORD` only for the disposable account. Run `node scripts/theme-pages.cjs` and `node scripts/theme-browser.cjs`. The account login section is optional when no test credentials are supplied. Mail interception, registration, reset submission and legacy conflict injection were separate disposable test runs.
 
-The browser fixture consists of simple products named Silver followed by each price in 849, 850, 1500, 2000, 4000 and 4001. The 1500 piece is out of stock and 850 has two units. Silver Ring has Size and Colour as custom attributes, S/Blue at 2100 and M/Pink at 3300 in stock, S/Pink at 3100 unavailable. All seven belong to rings-women. Configure the local-only 5% coupon local5 with one use per user and the same Customizer value, without an active newsletter provider.
+## Remaining acceptance
 
-```sh
-wp eval-file scripts/theme-integration.php
-JOHE_TEST_URL=http://127.0.0.1:8796/venture/ node scripts/theme-browser.cjs
-```
-
-Run WP-CLI with the test site's path and an absolute script path if needed. The browser suite stops before order submission. Order, responsive comparison, pagination, wishlist and additional endpoint checks above were separate local runs. No credentials, seeded records, test orders, database dumps or development dependencies are bundled.
+Check the actual WP Staging redirect chain, active theme, real WooCommerce category slugs, registration settings, Elementor and minification stack, and merchant posts. The theme cannot remedy a delivery-layer redirect before WordPress loads it. Retest on real touch devices and the installed gateway's sandbox before production approval.
