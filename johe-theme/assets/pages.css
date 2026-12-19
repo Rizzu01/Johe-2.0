@@ -156,3 +156,12 @@
  #main .johe-checkout #order_review { padding:20px }
  #main .johe-checkout .form-row :is(input.input-text,textarea,select) { font-size:16px }
 }
+
+.johe-wishlist-empty { text-align:center; padding:48px 16px 65px }
+.johe-wishlist-empty[hidden] { display:none }
+.johe-wishlist-empty svg { width:38px; height:38px; color:var(--brand); margin:0 auto 18px }
+.johe-wishlist-empty h2 { font-size:32px; margin:0 0 12px }
+.johe-wishlist-empty p { margin:0 0 24px }
+.johe-wishlist .woosw-list { width:100%; color:var(--ink) }
+.johe-wishlist .woosw-list :is(th,td) { border-color:var(--line) }
+.johe-wishlist .woosw-list .button { background:var(--brand); color:white; border-radius:0 }
