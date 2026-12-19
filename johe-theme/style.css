@@ -96,3 +96,13 @@ Text Domain: johe
   .johe-journal .journal-card > a { aspect-ratio: 1; align-self: start; margin: 0 }
   .johe-journal .journal-copy .text-link { padding-top: 17px; white-space: normal }
 }
+
+/* Mobile sticky header: WP admin toolbar scrolls away below 600px. */
+@media (max-width: 600px) { .admin-bar .header { top:0; } }
+@media (max-width: 760px) {
+ .header .masthead, .header .wordmark { height:84px; }
+ .header .wordmark { padding-block:4px; }
+ .header.is-compact .masthead, .header.is-compact .wordmark { height:68px; }
+}
+/* Variant choices belong to the detail page and quick-add selector, not cards. */
+.product-card .colour-swatches, .product-card .product-options { display:none !important; }
