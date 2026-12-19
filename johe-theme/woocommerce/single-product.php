@@ -4,12 +4,14 @@ get_header();
 while ( have_posts() ) :
 	the_post();
 	global $product;
+	$product = wc_get_product( get_the_ID() );
+	if ( ! $product ) { continue; }
 	do_action( 'woocommerce_before_single_product' );
 	if ( post_password_required() ) {
 		echo get_the_password_form();
 		continue;
 	}
-	woocommerce_breadcrumb( array( 'wrap_before' => '<nav class="breadcrumbs bound" aria-label="Breadcrumb">' ) );
+	woocommerce_breadcrumb( array( 'wrap_before' => '<nav class="breadcrumbs bound" aria-label="Breadcrumb">', 'wrap_after' => '</nav>', 'delimiter' => '<span aria-hidden="true">/</span>' ) );
 	$photos = array_unique( array_filter( array_merge( array( $product->get_image_id() ), $product->get_gallery_image_ids() ) ) );
 	$price  = wp_kses_post( $product->get_price_html() );
 	?>
