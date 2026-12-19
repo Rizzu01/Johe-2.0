@@ -15,8 +15,8 @@ add_action( 'after_setup_theme', function () {
 
 add_action( 'wp_enqueue_scripts', function () {
 	$version = wp_get_theme()->get( 'Version' );
-	wp_enqueue_style( 'johe', get_theme_file_uri( 'assets/store.css' ), array(), $version );
-	wp_enqueue_style( 'johe-integration', get_stylesheet_uri(), array( 'johe' ), $version );
+	wp_enqueue_style( 'johe', get_theme_file_uri( 'assets/store.css' ), array(), (string) filemtime( get_theme_file_path( 'assets/store.css' ) ) );
+	wp_enqueue_style( 'johe-integration', get_stylesheet_uri(), array( 'johe' ), (string) filemtime( get_stylesheet_directory() . '/style.css' ) );
 	wp_enqueue_script( 'johe', get_theme_file_uri( 'assets/store.js' ), array(), $version, array( 'strategy' => 'defer', 'in_footer' => true ) );
 	wp_localize_script( 'johe', 'joheShop', array(
 		'url'   => admin_url( 'admin-ajax.php' ),
