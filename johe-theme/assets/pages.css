@@ -354,3 +354,9 @@
 #main .johe-rating-choices input:checked + span { background:var(--brand); color:white; border-color:var(--brand); }
 #main .johe-rating-choices input:focus-visible + span { outline:2px solid var(--brand); outline-offset:2px; }
 #main .johe-clean-reviews #respond .form-submit { text-align:left; }
+
+/* Product-to-review rhythm: one shared gutter, no doubled vertical gap. */
+#main .johe-product-detail { padding-bottom:0; margin-bottom:0; }
+#main .johe-product-reviews { width:calc(100% - var(--gutter) * 2); max-width:1500px; margin:clamp(24px,3vw,48px) auto 0; padding-top:clamp(24px,3vw,48px); }
+#main .johe-product-detail .gallery { align-self:start; margin-bottom:0; padding-bottom:0; }
+@media(max-width:760px) { #main .johe-product-reviews { margin-top:24px; padding-top:24px; } #main .johe-product-detail .gallery { margin-inline:0; } }
