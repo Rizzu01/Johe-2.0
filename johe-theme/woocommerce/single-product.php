@@ -15,7 +15,7 @@ while ( have_posts() ) :
 	$photos = array_unique( array_filter( array_merge( array( $product->get_image_id() ), $product->get_gallery_image_ids() ) ) );
 	$price  = wp_kses_post( $product->get_price_html() );
 	?>
-	<div class="bound product-layout">
+	<div class="bound product-layout johe-product-detail">
 	<section class="gallery" aria-label="Product photographs"><div class="gallery-image-wrap">
 	<button class="gallery-main" data-zoom aria-label="Zoom image" data-full="<?php echo esc_url( wp_get_attachment_image_url( $product->get_image_id(), 'full' ) ); ?>">
 	<?php echo $product->get_image( 'woocommerce_single', array( 'id' => 'main-product-image', 'fetchpriority' => 'high', 'loading' => 'eager' ) ); ?>
@@ -46,7 +46,7 @@ while ( have_posts() ) :
 	<p><a href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Read the full return policy</a></p></details>
 	<details><summary>Care for your silver</summary><p>Keep away from water, perfume and chemicals. Store each piece separately in a dry pouch. Natural tarnishing is a characteristic of silver. <a href="<?php echo esc_url( johe_link( 'jewellery-care' ) ); ?>">Explore the care guide</a></p></details>
 	</div></section></div>
-	<?php if ( comments_open() || get_comments_number() ) : ?><section class="bound section johe-reviews"><?php comments_template(); ?></section><?php endif; ?>
+	<?php if ( comments_open() || get_comments_number() ) : ?><section class="bound section johe-reviews johe-product-reviews"><?php comments_template(); ?></section><?php endif; ?>
 	<?php $related = wc_get_related_products( $product->get_id(), 4 ); if ( $related ) : ?>
 	<section class="featured"><div class="section bound"><div class="section-head"><div><p class="eyebrow">A little more to love</p><h2>Better together.</h2></div>
 	<a class="text-link" href="<?php echo esc_url( johe_link( 'shop' ) ); ?>">Explore all <?php johe_icon( 'arrow' ); ?></a></div>
