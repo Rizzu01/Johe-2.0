@@ -9,13 +9,13 @@ $minutes = max(1, (int) ceil(str_word_count(wp_strip_all_tags(strip_shortcodes(g
 <header class="page-title journal-article-heading">
 <p class="eyebrow"><?php echo esc_html($cats ? $cats[0]->name : 'Notes from JOHE'); ?></p>
 <h1><?php the_title(); ?></h1>
-<?php if (!$protected && has_excerpt()): ?><p class="journal-intro"><?php echo esc_html(get_the_excerpt()); ?></p><?php endif; ?>
+<?php if (!$protected): $intro = wp_trim_words(wp_strip_all_tags(strip_shortcodes(get_the_excerpt())),45); if($intro): ?><p class="journal-intro"><?php echo esc_html($intro); ?></p><?php endif; endif; ?>
 <p class="journal-meta"><?php echo esc_html(get_the_date()); ?><?php if(!$protected): ?> · <?php echo esc_html($minutes); ?> min read<?php endif; ?></p>
 </header>
 <?php if (!$protected && has_post_thumbnail()): ?><figure class="journal-article-hero"><?php the_post_thumbnail('full',array('fetchpriority'=>'high')); ?></figure><?php endif; ?>
-<div class="journal-reading-layout">
+<div class="journal-reading-layout journal-reading-focused">
 <div class="journal-article-body prose"><?php the_content(); wp_link_pages(); ?></div>
-<?php if (!$protected): ?><aside class="journal-article-aside"><p class="eyebrow">The JOHE Journal</p><p>Silver, style, and the small things that make a difference.</p><a class="text-link" href="<?php echo esc_url($journal_url); ?>">Explore all stories <?php johe_icon('arrow'); ?></a><div class="journal-share"><p class="eyebrow">Share this story</p><a href="<?php echo esc_url('https://wa.me/?text='.rawurlencode(get_the_title().' '.get_permalink())); ?>" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="<?php echo esc_url('mailto:?subject='.rawurlencode(get_the_title()).'&body='.rawurlencode(get_permalink())); ?>">Email</a></div></aside><?php endif; ?>
+
 </div>
 <?php if (!$protected): ?>
 <div class="journal-article-end"><a class="text-link" href="<?php echo esc_url($journal_url); ?>">Back to the Journal <?php johe_icon('arrow'); ?></a><a class="button" href="<?php echo esc_url(johe_link('shop')); ?>">Explore the collection <?php johe_icon('arrow'); ?></a></div>
