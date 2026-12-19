@@ -282,3 +282,22 @@
 .journal-related .journal-card > a { display:block; aspect-ratio:1.4; background:#f8f4f0; overflow:hidden; }
 .journal-related .journal-card > a img { width:100%; height:100%; object-fit:cover; }
 @media(max-width:800px) { .journal-reading-layout { grid-template-columns:minmax(0,1fr); margin:28px auto; } .journal-article-aside { border-left:0; border-top:1px solid var(--line); padding:24px 0 0; } .journal-article-hero { margin-bottom:28px; } }
+
+/* Focused, readable journal article hierarchy. */
+#main .johe-journal-article .journal-article-heading { max-width:800px; padding:32px 0 28px; text-align:left; }
+#main .journal-article-heading h1 { font-size:clamp(32px,4vw,52px); line-height:1.16; letter-spacing:-.025em; margin:12px 0 18px; }
+#main .journal-article-heading .journal-intro { font-size:18px; line-height:1.65; color:#51463f; max-width:68ch; margin:0 0 18px; }
+#main .journal-article-heading .journal-meta { color:#665b54; margin:0; }
+#main .journal-article-hero { max-width:800px; margin:0 auto 32px; }
+#main .journal-article-hero img { max-height:440px; object-fit:contain; }
+#main .journal-reading-focused { display:block; max-width:720px; margin:32px auto 56px; }
+#main .journal-article-body { font-family:var(--sans,Arial,sans-serif); font-size:17px; line-height:1.85; color:#302b27; }
+#main .journal-article-body p { font-size:inherit; line-height:inherit; color:inherit; margin:0 0 1.4em; }
+#main .journal-article-body :is(h2,h3,h4) { color:#211c18; line-height:1.25; margin:1.5em 0 .6em; }
+#main .journal-article-body h2 { font-size:clamp(26px,3vw,34px); }
+#main .journal-article-body h3 { font-size:24px; }
+#main .journal-article-body :is(ul,ol) { padding-inline-start:1.5em; margin:0 0 1.4em; }
+#main .journal-article-body li { margin-bottom:.55em; }
+#main .journal-article-body figure { max-width:100%; margin:28px 0; }
+#main .journal-article-body figcaption { font-size:13px; color:#665b54; }
+@media(max-width:600px) { #main .journal-article-heading .journal-intro { font-size:16px; } #main .journal-article-body { font-size:16px; line-height:1.75; } }
