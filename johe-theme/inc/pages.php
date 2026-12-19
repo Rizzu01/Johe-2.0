@@ -3,6 +3,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** The assigned account ID also covers translated slugs and nested endpoints. */
 function johe_store_page() {
+	if ( is_home() && ! is_front_page() ) { return 'journal'; }
 	if ( ! is_page() ) {
 		return '';
 	}
@@ -15,6 +16,7 @@ function johe_store_page() {
 	if ( ! is_front_page() && is_page( array( 'wishlist', 'wishlist-2' ) ) ) {
 		return 'wishlist';
 	}
+	if ( ! is_front_page() && is_page( array( 'blog', 'journal' ) ) ) { return 'journal'; }
 	if ( is_page( array( 'faq', 'faqs' ) ) ) { return 'faq'; }
 	if ( is_page( array( 'order-tracking', 'track-your-order', 'track-order' ) ) ) { return 'tracking'; }
 	if ( is_page( array( 'contact', 'contact-us' ) ) ) {
