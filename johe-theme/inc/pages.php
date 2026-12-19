@@ -9,6 +9,9 @@ function johe_store_page() {
 	if ( function_exists( 'wc_get_page_id' ) && get_queried_object_id() === wc_get_page_id( 'myaccount' ) ) {
 		return 'account';
 	}
+	if ( is_page( array( 'contact', 'contact-us' ) ) ) {
+		return 'contact';
+	}
 	return ( is_page( 'about-us' ) || is_page_template( 'templates/about-us.php' ) ) ? 'about-us' : '';
 }
 
