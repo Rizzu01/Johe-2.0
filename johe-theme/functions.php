@@ -48,3 +48,10 @@ add_action( 'customize_register', function ( $manager ) {
 		) ) );
 	}
 } );
+
+// Keep SKU in WooCommerce storage and admin; hide customer-facing SKU display.
+add_filter( 'wc_product_sku_enabled', function ( $enabled ) { return is_admin() ? $enabled : false; } );
+add_filter( 'woocommerce_display_product_attributes', function ( $attributes ) {
+ foreach ( $attributes as $key => $attribute ) { if ( preg_match( '/(?:^|[_-])sku$/i', $key ) || ( isset( $attribute['label'] ) && 'sku' === strtolower( trim( wp_strip_all_tags( $attribute['label'] ) ) ) ) ) unset( $attributes[$key] ); }
+ return $attributes;
+} );
