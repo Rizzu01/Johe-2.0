@@ -119,3 +119,40 @@
   #main .johe-account .dashboard-cards { grid-template-columns: repeat(3,minmax(0,1fr)) }
   #main .johe-account .account-main .form-row { width: 100%; float: none }
 }
+
+/* Checkout: native classic checkout, styled to match the JOHE preview. */
+#main .johe-checkout { padding-bottom:70px }
+#main .johe-checkout form.checkout {
+ display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+ column-gap:70px; align-items:start;
+}
+#main .johe-checkout #customer_details { grid-column:1; grid-row:1 / span 3; width:100%; float:none }
+#main .johe-checkout #customer_details :is(.col-1,.col-2) { float:none; width:100%; padding:0; margin:0 0 24px }
+#main .johe-checkout #order_review_heading { grid-column:2; margin:0; padding:28px 28px 0; background:var(--surface); font-size:27px }
+#main .johe-checkout #order_review { grid-column:2; width:100%; float:none; background:var(--surface); padding:20px 28px 28px; min-width:0 }
+#main .johe-checkout form.checkout > :not(#customer_details,#order_review_heading,#order_review) { grid-column:1 / -1 }
+#main .johe-checkout .woocommerce-billing-fields h3,
+#main .johe-checkout .woocommerce-shipping-fields h3,
+#main .johe-checkout .woocommerce-additional-fields h3 { font:400 29px/1.25 var(--serif); margin:0 0 22px }
+#main .johe-checkout .form-row { margin:0 0 16px; padding:0 }
+#main .johe-checkout .form-row label { font:400 11px/1.5 var(--sans); margin-bottom:6px }
+#main .johe-checkout .form-row :is(input.input-text,textarea,select) { width:100%; min-height:47px; background:white; border:1px solid var(--line); border-radius:0; font:400 13px/1.5 var(--sans) }
+#main .johe-checkout .select2-container .select2-selection--single { min-height:47px; border:1px solid var(--line); border-radius:0; background:white }
+#main .johe-checkout .select2-selection__rendered { line-height:45px }
+#main .johe-checkout .select2-selection__arrow { height:45px }
+#main .johe-checkout table.shop_table { border:0; border-radius:0; font:400 12px/1.5 var(--sans); margin:0 0 20px }
+#main .johe-checkout table.shop_table :is(th,td) { padding:14px 0; border-color:var(--line); overflow-wrap:anywhere }
+#main .johe-checkout #payment { background:transparent; border-radius:0 }
+#main .johe-checkout #payment ul.payment_methods { padding:0 0 16px; border-color:var(--line) }
+#main .johe-checkout #payment .payment_box { background:white; color:var(--ink); border-radius:0 }
+#main .johe-checkout #payment .payment_box::before { border-bottom-color:white }
+#main .johe-checkout #payment .place-order { padding:16px 0 0 }
+#main .johe-checkout #place_order { float:none; width:100%; background:var(--brand); color:white; min-height:50px; border-radius:0; text-transform:uppercase; letter-spacing:.08em }
+#main .johe-checkout :is(.woocommerce-info,.woocommerce-message,.woocommerce-error) { background:var(--surface); border-top-color:var(--brand); color:var(--ink) }
+@media(max-width:900px) {
+ #main .johe-checkout form.checkout { grid-template-columns:minmax(0,1fr); gap:0 }
+ #main .johe-checkout :is(#customer_details,#order_review_heading,#order_review) { grid-column:1; grid-row:auto }
+ #main .johe-checkout #order_review_heading { padding:24px 20px 0 }
+ #main .johe-checkout #order_review { padding:20px }
+ #main .johe-checkout .form-row :is(input.input-text,textarea,select) { font-size:16px }
+}
