@@ -29,7 +29,14 @@ while ( have_posts() ) :
 	<p class="detail-price" id="detail-price"><?php echo $price; ?></p>
 	<p class="tax-note"><?php echo esc_html( WC()->cart->display_prices_including_tax() ? 'Inclusive of all taxes. ' : '' ); ?>Prices in <?php echo esc_html( get_woocommerce_currency() ); ?>.</p>
 	<div class="stock-line" id="stock-state"><span class="stock-dot" aria-hidden="true"></span><?php echo wp_kses_post( wc_get_stock_html( $product ) ?: ( $product->is_in_stock() ? 'In stock' : 'Out of stock' ) ); ?></div>
-	<div class="description"><?php echo apply_filters( 'woocommerce_short_description', $product->get_short_description() ?: wp_trim_words( $product->get_description(), 30 ) ); ?></div>
+	<div class="description"><?php
+	$intro = $product->get_short_description() ?: $product->get_description();
+	$intro = preg_replace( '~<(?:ul|ol|table)\b[^>]*>.*?</(?:ul|ol|table)>~is', '', $intro );
+	$intro = preg_replace( '~<br\s*/?>|</p>|</div>~i', "\n", $intro );
+	$intro = preg_split( '/\R/u', wp_strip_all_tags( $intro ) );
+	$intro = array_filter( $intro, function( $line ) { return ! preg_match( '/^\s*(?:material|stone|finish|plated|plating|fastening|closure|style|length|width|size|weight|sku)\s*:/i', $line ); } );
+	echo esc_html( wp_trim_words( implode( ' ', $intro ), 45 ) );
+	?></div>
 	<?php if ( $product->is_type( array( 'simple', 'variable' ) ) ) {
 		johe_purchase( $product );
 	} else {
@@ -38,9 +45,20 @@ while ( have_posts() ) :
 	<div class="purchase-delivery"><p><?php johe_icon( 'truck' ); ?><?php echo esc_html( johe_setting( 'shipping', 'Free delivery across India' ) ); ?></p><p>Same-day delivery in Jaipur, where available.</p><form id="delivery-form"><label class="sr-only" for="delivery-pin">Delivery PIN code</label><input id="delivery-pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="Enter delivery PIN code" required><button type="submit" class="text-link">Check delivery</button></form><p id="delivery-status" role="status" aria-live="polite"></p></div>
 	<?php if ( 'Rings' === johe_category_name( $product ) ) : ?><div class="detail-actions"><button type="button" data-open="size"><?php johe_icon( 'ruler' ); ?>Size Guide</button></div><?php endif; ?>
 	<div class="detail-accordions">
-	<details open><summary>Product details</summary><?php the_content(); ?>
-	<?php wc_display_product_attributes( $product ); ?>
-	<p>SKU <span id="johe-sku"><?php echo esc_html( $product->get_sku() ); ?></span></p></details>
+	<details open><summary>Product details</summary><?php
+	$details = array();
+	foreach ( array( $product->get_short_description(), $product->get_description() ) as $source ) {
+		$source = preg_replace( '~<br\s*/?>|</(?:p|li|div|tr)>~i', "\n", $source );
+		foreach ( preg_split( '/\R/u', wp_strip_all_tags( $source ) ) as $line ) {
+			if ( preg_match( '/^\s*[•\-]?\s*(material|stone|finish|plated|plating|fastening|closure|style|length|width|size|weight)\s*:\s*(.+)$/iu', trim( $line ), $match ) ) {
+				$details[ strtolower( $match[1] ) ] = trim( $match[2] );
+			}
+		}
+	}
+	if ( $details ) { echo '<ul class="johe-product-specs">'; foreach ( $details as $label => $value ) { echo '<li>' . esc_html( ucfirst( $label ) . ' : ' . $value ) . '</li>'; } echo '</ul>'; }
+	else { echo wp_kses_post( preg_replace( '~(?:<p[^>]*>|<li[^>]*>)?\s*SKU\s*:\s*[^<\r\n]*(?:</p>|</li>)?~i', '', $product->get_description() ) ); }
+	wc_display_product_attributes( $product );
+	?></details>
 	<details><summary>Delivery &amp; returns</summary><p>Delivery within India. Timings depend on location.
 	<a href="<?php echo esc_url( johe_link( 'shipping-policy' ) ); ?>">Delivery details</a></p>
 	<p><a href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Read the full return policy</a></p></details>
