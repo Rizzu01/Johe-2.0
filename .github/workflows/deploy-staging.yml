@@ -18,7 +18,7 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Validate theme
         run: |
           set -eu
@@ -33,9 +33,16 @@ jobs:
           sudo apt-get install -y sshpass rsync
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then
+              break
+            fi
+            echo "SSH host unreachable (attempt $attempt/3)"
+            sleep 10
+          done
+          test -s ~/.ssh/johe_known_hosts || { echo "::error::Hostinger SSH endpoint unreachable"; exit 1; }
           fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')
-          test "$fingerprint" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          test "$fingerprint" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q' || { echo "::error::SSH host fingerprint mismatch"; exit 1; }
       - name: Verify staging and back up theme
         run: |
           set -eu
