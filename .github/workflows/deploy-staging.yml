@@ -1,0 +1,54 @@
+name: JOHE staging deployment
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['johe-theme/**', '.github/workflows/deploy-staging.yml']
+concurrency:
+  group: johe-staging
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate theme
+        run: |
+          set -eu
+          test -f johe-theme/style.css
+          test -f johe-theme/functions.php
+          find johe-theme -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          test -z "$(find johe-theme -type l -print)"
+      - name: Verify SSH host
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass rsync
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')
+          test "$fingerprint" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+      - name: Verify staging and back up theme
+        run: |
+          set -eu
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'set -eu
+          root="$HOME/domains/johe.in/public_html/venture"
+          test -f "$root/wp-config.php"
+          target="$root/wp-content/themes/johe-theme"
+          test -d "$target"
+          test -f "$target/style.css"
+          test "$(realpath "$target")" = "$(realpath "$HOME")/domains/johe.in/public_html/venture/wp-content/themes/johe-theme"
+          mkdir -p "$HOME/johe-theme-backups"
+          tar -czf "$HOME/johe-theme-backups/staging-$(date -u +%Y%m%d-%H%M%S).tar.gz" -C "$root/wp-content/themes" johe-theme'
+      - name: Deploy staging theme only
+        run: |
+          set -eu
+          sshpass -e rsync -az --delay-updates -e "ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/johe_known_hosts -p $SSH_PORT" johe-theme/ "$SSH_USER@$SSH_HOST:domains/johe.in/public_html/venture/wp-content/themes/johe-theme/"
