@@ -34,6 +34,9 @@ function johe_owns_page() {
 }
 
 add_filter( 'template_include', function ( $template ) {
+	if ( is_singular( 'product' ) && ! is_feed() && ! is_embed() && ! ( isset( $_GET['elementor-preview'] ) && current_user_can( 'edit_post', get_queried_object_id() ) ) ) {
+		return get_theme_file_path( 'woocommerce/single-product.php' );
+	}
 	if ( johe_owns_page() ) {
 		return get_theme_file_path( 'templates/' . johe_store_page() . '.php' );
 	}
@@ -61,7 +64,7 @@ add_filter( 'redirect_canonical', function ( $redirect, $requested ) {
 // Suppress only legacy presentation on the two theme-owned pages. Leave
 // WooCommerce scripts, plugin fields and Elementor on other pages untouched.
 add_filter( 'body_class', function ( $classes ) {
-	if ( johe_owns_page() ) {
+	if ( johe_owns_page() || is_singular( 'product' ) ) {
 		$classes = preg_grep( '/^elementor-(?:kit-\d+|page(?:-\d+)?|default)$/', $classes, PREG_GREP_INVERT );
 		$classes[] = 'johe-store-page';
 	}
@@ -73,7 +76,7 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_enqueue_style( 'johe-pages', get_theme_file_uri( 'assets/pages.css' ), array( 'johe-integration' ), (string) filemtime( get_theme_file_path( 'assets/pages.css' ) ) );
 		return;
 	}
-	if ( ! johe_owns_page() ) {
+	if ( ! johe_owns_page() && ! is_singular( 'product' ) ) {
 		return;
 	}
 	$styles = wp_styles();
