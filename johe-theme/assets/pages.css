@@ -216,8 +216,7 @@
 #main .johe-wishlist :is(.woosw-item--actions,td:has(.add_to_cart_button),td:has(.product_type_variable)) :is(.button,.add_to_cart_button,.product_type_variable) { display:flex!important; align-items:center; justify-content:center; min-height:42px; width:100%; padding:8px!important; background:#fff!important; color:var(--brand)!important; font:400 12px/1.3 var(--sans)!important; text-transform:none!important; letter-spacing:0!important; box-shadow:0 2px 14px #0001; }
 #main .johe-wishlist :is(.woosw-item--actions,td:has(.add_to_cart_button)) .button:hover { background:var(--brand)!important; color:white!important; }
 #main .johe-wishlist :is(.woosw-item--remove,td:has(.woosw-item--remove)) { border-radius:0!important; top:8px; right:8px; background:#fffc!important; }
-#main .johe-wishlist .woosw-item--remove { font-size:0!important; }
-#main .johe-wishlist .woosw-item--remove::after { content:"♥"; font-size:21px; color:var(--brand); pointer-events:none; }
+#main .johe-wishlist .woosw-item--remove::after { content:none!important; }
 #main .johe-wishlist .woosw-item--name { font:400 22px/1.25 var(--serif)!important; margin-top:14px; }
 #main .johe-wishlist :is(.woosw-item--price,.price) { color:var(--brand); font:400 15px/1.4 var(--sans)!important; margin-top:6px; }
 @media(max-width:760px) {
