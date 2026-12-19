@@ -76,7 +76,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			wp_dequeue_style( $handle );
 		}
 	}
-	wp_enqueue_style( 'johe-pages', get_theme_file_uri( 'assets/pages.css' ), array( 'johe-integration' ), wp_get_theme()->get( 'Version' ) );
+	wp_enqueue_style( 'johe-pages', get_theme_file_uri( 'assets/pages.css' ), array( 'johe-integration' ), (string) filemtime( get_theme_file_path( 'assets/pages.css' ) ) );
 }, PHP_INT_MAX );
 
 function johe_page_heading( $label, $title, $subtitle, $eyebrow, $reset = false ) {
