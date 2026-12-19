@@ -3,7 +3,7 @@
 <div class="bound footer-grid">
 <div class="footer-about">
 <a href="<?php echo esc_url( johe_link( '' ) ); ?>" class="wordmark" aria-label="JOHE home">
-<img src="<?php echo esc_url( get_theme_file_uri( 'assets/footer-logo.svg' ) ); ?>" alt="JOHE" width="382" height="235" style="background:transparent;border:0;box-shadow:none;width:120px;height:auto;object-fit:contain">
+<img src="<?php echo esc_url( 'https://johe.in/venture/wp-content/uploads/2026/12/JOHE_LOGO_F-06-removebg-preview.png.webp' ); ?>" alt="JOHE" width="500" height="250" style="background:transparent;border:0;box-shadow:none;width:120px;height:auto;object-fit:contain">
 <span>925 STERLING SILVER</span>
 </a>
 </div>
