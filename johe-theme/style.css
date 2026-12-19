@@ -104,5 +104,4 @@ Text Domain: johe
  .header .wordmark { padding-block:4px; }
  .header.is-compact .masthead, .header.is-compact .wordmark { height:68px; }
 }
-/* Variant choices belong to the detail page and quick-add selector, not cards. */
-.product-card .colour-swatches, .product-card .product-options { display:none !important; }
+/* Product cards display verified available variant counts. */
