@@ -69,6 +69,10 @@ add_filter( 'body_class', function ( $classes ) {
 }, 100 );
 
 add_action( 'wp_enqueue_scripts', function () {
+	if ( is_singular( 'post' ) ) {
+		wp_enqueue_style( 'johe-pages', get_theme_file_uri( 'assets/pages.css' ), array( 'johe-integration' ), (string) filemtime( get_theme_file_path( 'assets/pages.css' ) ) );
+		return;
+	}
 	if ( ! johe_owns_page() ) {
 		return;
 	}
