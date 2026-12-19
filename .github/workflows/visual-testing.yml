@@ -1,0 +1,31 @@
+name: JOHE visual audit
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy staging"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: development/woocommerce-integration
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright pixelmatch pngjs
+      - run: npx playwright install --with-deps chromium
+      - run: node visual-testing/audit.mjs
+        env:
+          STAGING_USER: ${{ secrets.STAGING_HTTP_USER }}
+          STAGING_PASSWORD: ${{ secrets.STAGING_HTTP_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: johe-visual-report
+          path: visual-report/
