@@ -333,3 +333,24 @@
 #main .johe-product-reviews #respond p { margin:0 0 18px; }
 #main .johe-product-reviews #respond input#submit { background:var(--brand); color:white; border:0; border-radius:0; padding:15px 24px; text-transform:uppercase; font-size:11px; }
 @media(max-width:760px) { #main .johe-product-detail, #main .johe-product-reviews #reviews { grid-template-columns:minmax(0,1fr); gap:24px; } #main .johe-product-reviews { margin-top:32px; } }
+
+/* Reference review layout: native submission, clean editorial presentation. */
+#main .johe-clean-reviews { gap:clamp(32px,4vw,64px); align-items:start; }
+#main .johe-clean-reviews #comments::before { content:none; }
+#main .johe-clean-reviews #comments > .eyebrow { color:#666; margin:0 0 8px; }
+#main .johe-clean-reviews .woocommerce-Reviews-title { font-size:clamp(36px,4vw,52px); }
+#main .johe-review-summary,#main .johe-review-note { font-size:13px; color:#666; margin:0 0 20px; }
+#main .johe-review-scroll { overflow-y:auto; position:relative; scrollbar-width:thin; }
+#main .johe-review-entry { border-top:1px solid var(--line); padding:24px 0 30px; }
+#main .johe-review-meta { display:flex; justify-content:space-between; gap:12px; font-size:13px; }
+#main .johe-review-meta time { color:#666; }
+#main .johe-review-stars { color:var(--brand); font-size:17px; letter-spacing:2px; margin:18px 0; }
+#main .johe-review-text { font-size:13px; line-height:1.7; color:#555; overflow-wrap:anywhere; }
+#main .johe-rating-choices { border:0; padding:0; margin:0 0 20px; display:flex; flex-wrap:wrap; gap:8px; }
+#main .johe-rating-choices legend { font-size:13px; margin-bottom:12px; }
+#main .johe-rating-choices label { position:relative; margin:0!important; cursor:pointer; }
+#main .johe-rating-choices input { position:absolute; opacity:0; width:1px; height:1px; }
+#main .johe-rating-choices span { display:grid; place-items:center; min-width:44px; min-height:44px; border:1px solid var(--line); background:white; color:var(--ink); }
+#main .johe-rating-choices input:checked + span { background:var(--brand); color:white; border-color:var(--brand); }
+#main .johe-rating-choices input:focus-visible + span { outline:2px solid var(--brand); outline-offset:2px; }
+#main .johe-clean-reviews #respond .form-submit { text-align:left; }
