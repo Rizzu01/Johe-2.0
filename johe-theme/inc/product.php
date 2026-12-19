@@ -24,6 +24,21 @@ function johe_options( $attribute ) {
 	return array_combine( $attribute->get_options(), $attribute->get_options() );
 }
 
+/* Only options represented by an active, purchasable, in-stock variation. */
+function johe_available_options( $item, $attr, $variations ) {
+	$options = johe_options( $attr );
+	$key = wc_variation_attribute_name( $attr->get_name() );
+	$allowed = array();
+	foreach ( $variations as $v ) {
+		if ( ! $v->is_purchasable() || ! $v->is_in_stock() || ! $v->variation_is_active() ) { continue; }
+		$attrs = $v->get_variation_attributes();
+		if ( ! array_key_exists( $key, $attrs ) ) { continue; }
+		if ( '' === $attrs[$key] ) { return $options; }
+		$allowed[] = (string) $attrs[$key];
+	}
+	return array_filter( $options, function( $value ) use ( $allowed ) { return in_array( (string) $value, $allowed, true ); }, ARRAY_FILTER_USE_KEY );
+}
+
 function johe_quick_button( $item, $class = 'quick-add' ) {
 	$enabled = $item->is_purchasable() && $item->is_in_stock();
 	if ( ! $item->is_type( array( 'simple', 'variable' ) ) ) {
@@ -54,6 +69,8 @@ function johe_card( $item ) {
 	}
 	$url = $item->get_permalink();
 	$counts = array();
+	$variations = $item->is_type( 'variable' ) ? $item->get_available_variations( 'objects' ) : array();
+	$groups = array();
 	?>
 	<article class="product-card"><div class="product-photo">
 	<a href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( $item->get_name() ); ?>"><?php echo $item->get_image(); ?></a>
@@ -64,18 +81,21 @@ function johe_card( $item ) {
 	<div class="product-info"><p class="product-category"><?php echo esc_html( johe_category_name( $item ) ); ?></p>
 	<a class="product-title" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $item->get_name() ); ?></a>
 	<?php foreach ( $item->get_attributes() as $attr ) {
+		if ( ! $attr->get_variation() || ! $item->is_type( 'variable' ) ) { continue; }
 		$group = johe_group( wc_attribute_label( $attr->get_name(), $item ) );
-		$n = count( $attr->get_options() );
-		if ( 'colour' === $group && $n > 1 ) {
-			echo '<div class="colour-swatches">';
-			foreach ( johe_options( $attr ) as $colour ) {
-				johe_swatch( $colour );
-			}
-			echo '</div>';
+		if ( ! in_array( $group, array( 'colour', 'size' ), true ) ) { continue; }
+		foreach ( johe_available_options( $item, $attr, $variations ) as $name ) {
+			$groups[$group][strtolower( trim( $name ) )] = $name;
 		}
-		if ( $attr->get_variation() ) {
-			$counts[] = $n . ' ' . ( $group ?: 'option' ) . ( 1 === $n ? '' : ( 'finish' === $group ? 'es' : 's' ) ) . ' available';
-		}
+	}
+	if ( ! empty( $groups['colour'] ) ) {
+		echo '<div class="colour-swatches">';
+		foreach ( $groups['colour'] as $colour ) { johe_swatch( $colour ); }
+		echo '</div>';
+	}
+	foreach ( $groups as $group => $options ) {
+		$n = count( $options );
+		if ( $n ) { $counts[] = $n . ' ' . $group . ( 1 === $n ? '' : 's' ) . ' available'; }
 	} ?>
 	<p class="product-price"><?php echo wp_kses_post( $item->get_price_html() ); ?></p>
 	<?php if ( $counts ) : ?><p class="product-options"><?php echo esc_html( implode( ' · ', $counts ) ); ?></p><?php endif; ?>
@@ -86,8 +106,9 @@ function johe_card( $item ) {
 function johe_purchase( $item, $quick = false ) {
 	$variable = $item->is_type( 'variable' );
 	$choices = array();
+	$variations = $variable ? $item->get_available_variations( 'objects' ) : array();
 	if ( $variable ) {
-		foreach ( $item->get_available_variations( 'objects' ) as $v ) {
+		foreach ( $variations as $v ) {
 			if ( ! $v->is_purchasable() || ! $v->is_in_stock() || ! $v->variation_is_active() ) {
 				continue;
 			}
@@ -115,7 +136,7 @@ function johe_purchase( $item, $quick = false ) {
 		?>
 		<fieldset class="variant-group"><legend><?php echo esc_html( ( $quick ? 'Choose ' : '' ) . $label ); ?>
 		<?php if ( ! $quick && 'size' === johe_group( $label ) ) : ?><button type="button" data-open="size">Size guidance</button><?php endif; ?></legend>
-		<div class="options"><?php foreach ( johe_options( $attr ) as $value => $name ) : ?>
+		<div class="options"><?php foreach ( johe_available_options( $item, $attr, $variations ) as $value => $name ) : ?>
 			<label class="option"><input type="radio" required name="<?php echo esc_attr( wc_variation_attribute_name( $attr->get_name() ) ); ?>" value="<?php echo esc_attr( $value ); ?>">
 			<span><?php if ( 'colour' === johe_group( $label ) ) { johe_swatch( $name ); } echo esc_html( $name ); ?></span></label>
 		<?php endforeach; ?></div></fieldset>
