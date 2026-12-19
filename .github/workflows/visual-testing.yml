@@ -1,8 +1,11 @@
 name: JOHE visual audit
 on:
   workflow_dispatch:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ["visual-testing/**", ".github/workflows/visual-testing.yml"]
   workflow_run:
-    workflows: ["Deploy staging"]
+    workflows: ["JOHE staging deployment"]
     types: [completed]
 permissions:
   contents: read
