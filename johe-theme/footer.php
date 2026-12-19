@@ -23,8 +23,6 @@
 <a href="<?php echo esc_url( johe_link( 'about-us' ) ); ?>">Our Story</a>
 <a href="<?php echo esc_url( johe_link( 'jewellery-care' ) ); ?>">Jewellery Care</a>
 <a href="<?php echo esc_url( johe_link( 'contact' ) ); ?>">Contact Us</a>
-<a href="mailto:hello@johe.in">hello@johe.in</a>
-<a href="https://wa.me/919251163122">+91 9251163122</a>
 </div>
 <div class="footer-links">
 <h2>Your JOHE</h2>
