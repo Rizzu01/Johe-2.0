@@ -12,7 +12,7 @@ function johe_store_page() {
 	if ( function_exists( 'wc_get_page_id' ) && get_queried_object_id() === wc_get_page_id( 'checkout' ) ) {
 		return 'checkout';
 	}
-	if ( is_page( array( 'wishlist', 'wishlist-2' ) ) || ( johe_wishlist() && untrailingslashit( strtok( WPCleverWoosw::get_url(), '?' ) ) === untrailingslashit( get_permalink( get_queried_object_id() ) ) ) ) {
+	if ( ! is_front_page() && is_page( array( 'wishlist', 'wishlist-2' ) ) ) {
 		return 'wishlist';
 	}
 	if ( is_page( array( 'contact', 'contact-us' ) ) ) {
