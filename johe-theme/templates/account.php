@@ -17,7 +17,8 @@ while ( have_posts() ) :
 		johe_page_heading( 'My Account', 'Your JOHE.', '', 'My account' );
 	}
 	?>
-	<section class="bound johe-account">
+	<section class="bound johe-account<?php echo $guest && ! $reset ? ' johe-auth-editorial' : ''; ?>">
+		<?php if ( $guest && ! $reset ) : ?><div class="johe-auth-photo"><img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-earrings.webp' ) ); ?>" alt="" /></div><?php endif; ?>
 		<div class="<?php echo $guest || $reset ? 'auth-wrap' : 'account-area'; ?>">
 		<?php
 		add_filter( 'wc_get_template', 'johe_account_template', 100, 2 );
