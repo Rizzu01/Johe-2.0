@@ -55,3 +55,31 @@ add_filter( 'woocommerce_display_product_attributes', function ( $attributes ) {
  foreach ( $attributes as $key => $attribute ) { if ( preg_match( '/(?:^|[_-])sku$/i', $key ) || ( isset( $attribute['label'] ) && 'sku' === strtolower( trim( wp_strip_all_tags( $attribute['label'] ) ) ) ) ) unset( $attributes[$key] ); }
  return $attributes;
 } );
+
+ 
+// Read-only authentication mockup, restricted to the staging installation.
+add_action( 'admin_menu', function () {
+	if ( '/venture' !== untrailingslashit( dirname( wp_parse_url( admin_url( 'admin.php' ), PHP_URL_PATH ), 2 ) ) && 'venture' !== basename( untrailingslashit( ABSPATH ) ) ) return;
+	add_theme_page( 'Authentication Preview', 'Authentication Preview', 'manage_options', 'johe-auth-preview', function () {
+		if ( ! current_user_can( 'manage_options' ) ) return;
+		$signup = isset( $_GET['mode'] ) && 'register' === $_GET['mode'];
+		$base = admin_url( 'themes.php?page=johe-auth-preview' );
+		?>
+		<div class="wrap"><h1>JOHE Authentication Preview</h1><p>Design preview only. No credentials are submitted.</p>
+		<style>
+		.johe-preview{display:grid;grid-template-columns:1fr 1fr;max-width:1100px;background:#faf7f1;color:#35271e;margin:24px 0;gap:40px;align-items:center}.johe-preview img{width:100%;display:block;aspect-ratio:4/5;object-fit:cover}.johe-preview-panel{padding:32px}.johe-preview h2{font:42px Georgia,serif;color:#35271e}.johe-preview nav{display:flex;gap:24px}.johe-preview label{display:block;margin:16px 0}.johe-preview input:not([type=checkbox]){display:block;width:100%;padding:12px;background:white;border:1px solid #cfc3b7}.johe-preview button{display:block;width:100%;padding:14px;margin:12px 0;border:1px solid #76523c;background:transparent;color:#35271e}.johe-preview button.primary{background:#76523c;color:white}@media(max-width:800px){.johe-preview{grid-template-columns:1fr}.johe-preview img{aspect-ratio:16/9}}
+		</style>
+		<div class="johe-preview"><img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-earrings.webp' ) ); ?>" alt=""><div class="johe-preview-panel">
+		<nav><a href="<?php echo esc_url( $base ); ?>">Sign in</a><a href="<?php echo esc_url( add_query_arg( 'mode', 'register', $base ) ); ?>">Create account</a></nav>
+		<h2><?php echo $signup ? 'Make yourself at home.' : 'Welcome back.'; ?></h2>
+		<?php if ( $signup ) : ?><label>Full name<input disabled placeholder="Your name"></label><?php endif; ?>
+		<label>Email address<input disabled type="email" placeholder="you@example.com"></label>
+		<?php if ( $signup ) : ?><label>Mobile number<input disabled type="tel"></label><?php endif; ?>
+		<label>Password<input disabled type="password" placeholder="Password"></label>
+		<?php if ( $signup ) : ?><label><input disabled type="checkbox"> I agree to the terms and privacy policy.</label><?php else : ?><p>Forgot password?</p><?php endif; ?>
+		<button disabled class="primary"><?php echo $signup ? 'Create account' : 'Sign in'; ?></button>
+		<button disabled>Continue with Email OTP</button><button disabled>Continue with Google</button><p>Continue as Guest</p>
+		</div></div></div>
+		<?php
+	} );
+} );
