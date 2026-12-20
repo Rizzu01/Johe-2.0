@@ -66,20 +66,21 @@ add_action( 'admin_menu', function () {
 		$base = admin_url( 'themes.php?page=johe-auth-preview' );
 		?>
 		<div class="wrap"><h1>JOHE Authentication Preview</h1><p>Design preview only. No credentials are submitted.</p>
-		<style>
-		.johe-preview{display:grid;grid-template-columns:1fr 1fr;max-width:1100px;background:#faf7f1;color:#35271e;margin:24px 0;gap:40px;align-items:center}.johe-preview img{width:100%;display:block;aspect-ratio:4/5;object-fit:cover}.johe-preview-panel{padding:32px}.johe-preview h2{font:42px Georgia,serif;color:#35271e}.johe-preview nav{display:flex;gap:24px}.johe-preview label{display:block;margin:16px 0}.johe-preview input:not([type=checkbox]){display:block;width:100%;padding:12px;background:white;border:1px solid #cfc3b7}.johe-preview button{display:block;width:100%;padding:14px;margin:12px 0;border:1px solid #76523c;background:transparent;color:#35271e}.johe-preview button.primary{background:#76523c;color:white}@media(max-width:800px){.johe-preview{grid-template-columns:1fr}.johe-preview img{aspect-ratio:16/9}}
-		</style>
-		<div class="johe-preview"><img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-earrings.webp' ) ); ?>" alt=""><div class="johe-preview-panel">
-		<nav><a href="<?php echo esc_url( $base ); ?>">Sign in</a><a href="<?php echo esc_url( add_query_arg( 'mode', 'register', $base ) ); ?>">Create account</a></nav>
+		<link rel="stylesheet" href="<?php echo esc_url( get_theme_file_uri( 'assets/store.css' ) ); ?>">
+		<link rel="stylesheet" href="<?php echo esc_url( get_stylesheet_uri() ); ?>">
+		<link rel="stylesheet" href="<?php echo esc_url( get_theme_file_uri( 'assets/pages.css' ) ); ?>">
+		<style>#johe-preview-frame{padding:32px 0;background:var(--paper,#faf7f1);color:var(--ink);font-family:var(--sans,inherit)} #johe-preview-frame .auth-wrap{max-width:520px;margin:auto} #johe-preview-frame .auth-form{display:block} #johe-preview-frame .auth-form .button{margin-top:12px}</style>
+		<div id="johe-preview-frame"><div id="main"><section class="bound johe-account"><div class="auth-wrap">
+		<nav class="auth-tabs"><a class="<?php echo $signup ? '' : 'active'; ?>" href="<?php echo esc_url( $base ); ?>">Sign in</a><a class="<?php echo $signup ? 'active' : ''; ?>" href="<?php echo esc_url( add_query_arg( 'mode', 'register', $base ) ); ?>">Create account</a></nav><form class="auth-form" inert>
 		<h2><?php echo $signup ? 'Make yourself at home.' : 'Welcome back.'; ?></h2>
-		<?php if ( $signup ) : ?><label>Full name<input disabled placeholder="Your name"></label><?php endif; ?>
-		<label>Email address<input disabled type="email" placeholder="you@example.com"></label>
-		<?php if ( $signup ) : ?><label>Mobile number<input disabled type="tel"></label><?php endif; ?>
-		<label>Password<input disabled type="password" placeholder="Password"></label>
-		<?php if ( $signup ) : ?><label><input disabled type="checkbox"> I agree to the terms and privacy policy.</label><?php else : ?><p>Forgot password?</p><?php endif; ?>
-		<button disabled class="primary"><?php echo $signup ? 'Create account' : 'Sign in'; ?></button>
-		<button disabled>Continue with Email OTP</button><button disabled>Continue with Google</button><p>Continue as Guest</p>
-		</div></div></div>
+		<?php if ( $signup ) : ?><label class="field">Full name<input disabled placeholder="Your name"></label><?php endif; ?>
+		<label class="field">Email address<input disabled type="email" placeholder="you@example.com"></label>
+		<?php if ( $signup ) : ?><label class="field">Mobile number<input disabled type="tel"></label><?php endif; ?>
+		<label class="field">Password<input disabled type="password" placeholder="Password"></label>
+		<?php if ( $signup ) : ?><label class="field"><input disabled type="checkbox"> I agree to the terms and privacy policy.</label><?php else : ?><p>Forgot password?</p><?php endif; ?>
+		<button disabled class="button full"><?php echo $signup ? 'Create account' : 'Sign in'; ?></button>
+		<button class="button full" disabled>Continue with Email OTP</button><button class="button full" disabled>Continue with Google</button><p class="auth-foot">Continue as Guest</p></form>
+		</div></section></div></div></div>
 		<?php
 	} );
 } );
