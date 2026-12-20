@@ -8,7 +8,7 @@ while ( have_posts() ) :
 		continue;
 	}
 	$reset = is_wc_endpoint_url( 'lost-password' );
-	$preview = current_user_can( 'manage_options' ) && '/venture' === untrailingslashit( wp_parse_url( home_url(), PHP_URL_PATH ) ?? '' ) && '1' === johe_param( 'auth_preview' ) && ! is_wc_endpoint_url();
+	$preview = current_user_can( 'manage_options' ) && '/venture' === untrailingslashit( dirname( wp_parse_url( admin_url( 'admin.php' ), PHP_URL_PATH ), 2 ) ) && '1' === johe_param( 'auth_preview' ) && ! is_wc_endpoint_url();
 	$guest = ! is_user_logged_in() || $preview;
 	if ( $reset ) {
 		johe_page_heading( 'Reset Password', 'Find your way back.', '', 'Reset Password', true );
@@ -26,7 +26,7 @@ while ( have_posts() ) :
 		try {
 			if ( $preview ) {
 				$signup = 'register' === johe_param( 'mode' );
-				$base = add_query_arg( 'auth_preview', '1', wc_get_page_permalink( 'myaccount' ) );
+				$base = add_query_arg( array( 'page_id' => wc_get_page_id( 'myaccount' ), 'auth_preview' => '1' ), site_url( '/index.php' ) );
 				?>
 				<p role="status">Admin preview — forms are disabled.</p>
 				<nav class="auth-tabs" aria-label="Account preview">
