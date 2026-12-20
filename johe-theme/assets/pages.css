@@ -360,3 +360,10 @@
 #main .johe-product-reviews { width:calc(100% - var(--gutter) * 2); max-width:1500px; margin:clamp(24px,3vw,48px) auto 0; padding-top:clamp(24px,3vw,48px); }
 #main .johe-product-detail .gallery { align-self:start; margin-bottom:0; padding-bottom:0; }
 @media(max-width:760px) { #main .johe-product-reviews { margin-top:24px; padding-top:24px; } #main .johe-product-detail .gallery { margin-inline:0; } }
+
+/* Guest authentication editorial layout */
+.johe-auth-editorial { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(24px,5vw,80px); align-items:center; }
+.johe-auth-editorial .johe-auth-photo { min-width:0; }
+.johe-auth-editorial .johe-auth-photo img { display:block; width:100%; aspect-ratio:4/5; object-fit:cover; }
+.johe-auth-editorial .auth-wrap { width:100%; min-width:0; margin-inline:auto; }
+@media(max-width:760px){ .johe-auth-editorial { grid-template-columns:1fr; } .johe-auth-editorial .johe-auth-photo img { aspect-ratio:16/9; } }
