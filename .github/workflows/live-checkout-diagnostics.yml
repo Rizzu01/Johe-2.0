@@ -15,30 +15,85 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - name: Collect checkout trace and remove temporary plugin
+      - name: Check order save hooks and incident categories without writing to WordPress
         run: |
           set -eu
-          sudo apt-get update -qq
-          sudo apt-get install -y sshpass
+          command -v sshpass >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y sshpass)
           mkdir -p ~/.ssh
-          for attempt in 1 2 3; do
-            if ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then break; fi
-            echo "SSH endpoint unreachable (attempt $attempt/3)"
+          for attempt in 1 2 3 4; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then break; fi
+            echo "SSH endpoint unreachable (attempt $attempt/4)"
             sleep 10
           done
           test -s ~/.ssh/johe_known_hosts || { echo "::error::Hostinger SSH endpoint unreachable"; exit 1; }
           test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          set -o pipefail
+          cat > "$RUNNER_TEMP/inspect.php" <<'PHP'
+          <?php
+          if (!defined('WP_CLI') || !WP_CLI || home_url() !== 'https://johe.in') exit(1);
+          // Only print hook names, public code identifiers and control flow. No arguments or source lines.
+          $hooks = ['save_post_shop_order','save_post','wp_insert_post','wp_after_insert_post','transition_post_status','new_to_wc-pending','wc-pending_shop_order','clean_post_cache','add_post_metadata','update_post_metadata','woocommerce_before_order_object_save','woocommerce_checkout_create_order'];
+          foreach ($hooks as $hook) {
+              foreach (($GLOBALS['wp_filter'][$hook]->callbacks ?? []) as $priority => $callbacks) {
+                  foreach ($callbacks as $item) {
+                      try {
+                          $cb = $item['function'];
+                          if (is_array($cb)) $ref = new ReflectionMethod($cb[0], $cb[1]);
+                          elseif ($cb instanceof Closure || (is_string($cb) && !str_contains($cb,'::'))) $ref = new ReflectionFunction($cb);
+                          else continue;
+                          $file = $ref->getFileName();
+                          if (!$file || !str_starts_with($file, WP_CONTENT_DIR.'/') || !is_file($file)) continue;
+                          $name = preg_replace('/[^a-zA-Z0-9_]/', '', $ref->getName());
+                          $slug = explode('/', substr($file, strlen(WP_CONTENT_DIR)+1))[1] ?? '';
+                          if (!preg_match('/^[a-z0-9_-]+$/iD', $slug)) continue;
+                          $start = $ref->getStartLine();
+                          $body = implode('', array_slice(file($file), $start-1, $ref->getEndLine()-$start+1));
+                          $marks = [];
+                          foreach (token_get_all('<?php '.$body) as $t) {
+                              if (!is_array($t)) continue;
+                              if (in_array($t[0], [T_EXIT,T_THROW,T_RETURN], true)) $marks[] = token_name($t[0]).'@'.($start+$t[2]-1);
+                              elseif ($t[0]===T_STRING && in_array(strtolower($t[1]), ['wp_die','wp_redirect','wp_safe_redirect','wp_send_json','wp_send_json_error','check_ajax_referer','check_admin_referer','wp_verify_nonce','current_user_can','is_admin','get_post_type','wp_doing_ajax'], true)) $marks[] = $t[1].'@'.($start+$t[2]-1);
+                              elseif ($t[0]===T_CONSTANT_ENCAPSED_STRING && in_array(trim($t[1],"'\""), ['post_type','shop_order','DOING_AJAX','_wpnonce'],true)) $marks[] = trim($t[1],"'\"").'@'.($start+$t[2]-1);
+                          }
+                          echo "Hook $hook $priority $slug $name@$start ".implode(' ', array_slice($marks,0,35)).PHP_EOL;
+                      } catch (Throwable $ignored) {}
+                  }
+              }
+          }
+          // Inspect only diagnostic categories within the incident window. Never echo log lines.
+          $hits = [];
+          $check = static function($line) use (&$hits) {
+              if (!preg_match('/2026-12-21[T ]07:0[78]:|21-Dec-2026 07:0[78]:/',substr($line,0,70))) return;
+              if (preg_match_all('~(?:plugins|themes)/([a-z0-9_-]+)/[a-z0-9_./-]+\.php|Shortcode #(?:[0-9][A-Z]?|EXPECTEDFAIL|UNEXPECTEDFAIL)|TypeError|ArgumentCountError|Uncaught|Fatal error|Call to undefined function|Cannot access|not found|Duplicate entry|database error|Payment initiation failed|Order items could not be saved~i',$line,$matches,PREG_SET_ORDER)) {
+                  foreach ($matches as $m) $hits[!empty($m[1]) ? 'module '.$m[1] : $m[0]] = true;
+              }
+          };
+          $base = defined('WC_LOG_DIR') ? WC_LOG_DIR : WP_CONTENT_DIR.'/uploads/wc-logs/';
+          $count = 0;
+          foreach (glob(rtrim($base,'/').'/*.log') ?: [] as $path) {
+              if (!preg_match('/^(place-order|fatal-errors|easebuzz|woocommerce|wc-logger|checkout)/i', basename($path)) || !str_contains(basename($path),'2026-12-21')) continue;
+              if (++$count>150) break;
+              $stream = fopen($path,'r');
+              if (!$stream) continue;
+              if (filesize($path)>1048576) fseek($stream,-1048576,SEEK_END);
+              while (($line=fgets($stream,65536))!==false) $check($line);
+              fclose($stream);
+          }
+          echo 'Incident log files checked: '.min(150,$count).PHP_EOL;
+          global $wpdb;
+          $table = $wpdb->prefix.'woocommerce_log';
+          if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table) {
+              $rows = $wpdb->get_results("SELECT timestamp, message FROM ".$table." WHERE timestamp >= '2026-12-21 07:07:00' AND timestamp < '2026-12-21 07:09:00' AND (source LIKE 'place-order%' OR source IN ('fatal-errors','easebuzz','woocommerce','checkout')) LIMIT 100");
+              foreach ($rows as $row) $check($row->timestamp.' '.$row->message);
+              echo 'Incident DB log matches: '.count($rows).PHP_EOL;
+          }
+          echo 'Incident markers: '.implode(', ',array_keys($hits)).PHP_EOL;
+          echo 'Trace file active on disk: '.(is_file(WP_CONTENT_DIR.'/mu-plugins/johe-temporary-checkout-trace.php')?'present':'absent').PHP_EOL;
+          PHP
+          php -l "$RUNNER_TEMP/inspect.php"
           sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'set -eu
           cd "$HOME/domains/johe.in/public_html"
           test -f wp-config.php
           command -v wp
-          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
-          wp plugin list --fields=name,status,version --skip-plugins --skip-themes
-          wp theme list --fields=name,status,version --skip-plugins --skip-themes
-          for f in wp-content/advanced-cache.php wp-content/object-cache.php; do if test -f "$f"; then echo "$f present"; fi; done
-          wp config get WP_CACHE --type=constant 2>/dev/null || true
-          wp config get WP_DEBUG --type=constant 2>/dev/null || true
-          log="$HOME/johe-private-backups/checkout-trace.log"
-          if test -f "$log"; then tail -100 "$log"; else echo "No checkout trace log found"; fi
-          rm -f wp-content/mu-plugins/johe-temporary-checkout-trace.php
-          echo "Temporary trace plugin removed"'
+          test "$(wp option get home --skip-plugins --skip-themes </dev/null)" = "https://johe.in"
+          wp eval-file - --no-color 2>/dev/null' < "$RUNNER_TEMP/inspect.php" | grep -E '^(Hook |Incident |Trace file )'
