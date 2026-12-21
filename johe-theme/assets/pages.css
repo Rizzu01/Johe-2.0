@@ -367,3 +367,7 @@
 .johe-auth-editorial .johe-auth-photo img { display:block; width:100%; aspect-ratio:4/5; object-fit:cover; }
 .johe-auth-editorial .auth-wrap { width:100%; min-width:0; margin-inline:auto; }
 @media(max-width:760px){ .johe-auth-editorial { grid-template-columns:1fr; } .johe-auth-editorial .johe-auth-photo img { aspect-ratio:16/9; } }
+
+/* Ring size guide: align ruler and label on the same centerline. */
+.johe-product-detail button[data-open="size"]{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.4;vertical-align:middle;white-space:nowrap}
+.johe-product-detail button[data-open="size"] svg{display:block;width:16px;height:16px;flex:0 0 16px;margin:0;align-self:center}
