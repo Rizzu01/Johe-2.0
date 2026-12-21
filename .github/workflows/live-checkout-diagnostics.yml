@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   inspect:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -21,7 +21,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y sshpass
           mkdir -p ~/.ssh
-          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then break; fi
+            echo "SSH endpoint unreachable (attempt $attempt/3)"
+            sleep 10
+          done
+          test -s ~/.ssh/johe_known_hosts || { echo "::error::Hostinger SSH endpoint unreachable"; exit 1; }
           test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
           sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'set -eu
           cd "$HOME/domains/johe.in/public_html"
