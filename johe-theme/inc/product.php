@@ -141,13 +141,13 @@ function johe_purchase( $item, $quick = false ) {
 		$label = wc_attribute_label( $attr->get_name(), $item );
 		?>
 		<fieldset class="variant-group"><legend><?php echo esc_html( ( $quick ? 'Choose ' : '' ) . $label ); ?>
-		<?php if ( ! $quick && $is_ring && 'size' === johe_group( $label ) ) :  $guide_shown = true; ?><button type="button" data-open="size">Size Guide</button><?php endif; ?></legend>
+		<?php if ( ! $quick && $is_ring && 'size' === johe_group( $label ) ) :  $guide_shown = true; ?><button type="button" data-open="size"><?php johe_icon( 'ruler' ); ?>Size Guide</button><?php endif; ?></legend>
 		<div class="options"><?php foreach ( johe_available_options( $item, $attr, $variations ) as $value => $name ) : ?>
 			<label class="option"><input type="radio" required name="<?php echo esc_attr( wc_variation_attribute_name( $attr->get_name() ) ); ?>" value="<?php echo esc_attr( $value ); ?>">
 			<span><?php if ( 'colour' === johe_group( $label ) ) { johe_swatch( $name ); } echo esc_html( $name ); ?></span></label>
 		<?php endforeach; ?></div></fieldset>
 	<?php endforeach; ?>
-	<?php if ( ! $quick && $is_ring && ! $guide_shown ) : ?><button class="text-link" type="button" data-open="size">Size Guide</button><?php endif; ?>
+	<?php if ( ! $quick && $is_ring && ! $guide_shown ) : ?><div class="detail-actions"><button type="button" data-open="size"><?php johe_icon( 'ruler' ); ?>Size Guide</button></div><?php endif; ?>
 	<?php if ( $variable ) : ?><button class="text-link" type="reset">Clear options</button><div class="preview-note" role="status" data-status>Choose your options to see availability.</div><?php endif; ?>
 	<div class="<?php echo $quick ? 'quick-submit' : 'product-purchase'; ?>">
 	<?php if ( ! $quick ) : ?>
