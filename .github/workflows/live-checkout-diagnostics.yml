@@ -1,0 +1,37 @@
+name: JOHE live checkout diagnostics
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-checkout-diagnostics.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Read-only production inspection
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          command -v wp
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          wp plugin list --fields=name,status,version --skip-plugins --skip-themes
+          wp theme list --fields=name,status,version --skip-plugins --skip-themes
+          for f in wp-content/advanced-cache.php wp-content/object-cache.php; do if test -f "$f"; then echo "$f present"; fi; done
+          wp config get WP_CACHE --type=constant 2>/dev/null || true
+          wp config get WP_DEBUG --type=constant 2>/dev/null || true
+          echo "Checkout-related theme hook locations:"
+          grep -RInE "woocommerce_checkout_process|woocommerce_check_cart_items|woocommerce_after_checkout_validation|woocommerce_before_checkout_process|template_redirect|WC_DOING_AJAX" wp-content/themes/johe-theme --include="*.php" | cut -c1-240 | head -80 || true'
