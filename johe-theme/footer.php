@@ -142,5 +142,24 @@
     <div id="toast" class="toast" role="status" hidden>
 </div>
 
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const form=document.querySelector('#product-form'), panel=document.querySelector('#drawer-body');
+ if(!form||!panel)return;
+ const group=Array.from(form.querySelectorAll('.variant-group')).find(g=>g.querySelector('[data-open="size"]'));
+ if(!group)return;
+ const ring=/\bring(s)?\b/i.test(document.querySelector('h1')?.textContent||'')||Array.from(document.body.classList).some(c=>/\bring(s)?\b/i.test(c));
+ if(!ring)return;
+ const options=Array.from(group.querySelectorAll('input[type=radio]')).map(input=>({input,n:Number(input.closest('label').textContent.trim().replace(/^(?:ind(?:ian)?\s*(?:ring\s*)?size\s*:?\s*|size\s*)/i,''))})).filter(o=>Number.isInteger(o.n)&&o.n>=1&&o.n<=35);
+ const template=document.querySelector('#size-template');
+ template.innerHTML=`<section class="johe-ring-finder"><p class="eyebrow">THE PERFECT FIT</p><h3>Measure your ring</h3><p>Calibrate your screen first, then match the inside edge of your ring to the circle.</p><details open><summary>1. Calibrate your screen</summary><p>Hold a standard bank card against the line. Adjust until it matches the card's long edge (85.60 mm).</p><div data-cal-line style="height:8px;border:1px solid currentColor;margin:20px 0;max-width:none"></div><label>Screen scale <input data-cal type="range" min="0.5" max="2" step="0.005" value="1"></label><label><input type="checkbox" data-confirm> My screen is calibrated</label></details><h4>2. Match your ring</h4><div class="johe-ring-grid"><div data-circle><span data-ring-number></span></div></div><label>Inner diameter <input data-diameter type="range" min="13" max="24" step="0.05" value="16.55"></label><p data-measure aria-live="polite"></p><p data-fit aria-live="polite"></p><button type="button" class="button full" data-select-ring disabled>Select size</button><small>Indian size estimate only (circumference minus 40 mm). Confirm against the JOHÉ size chart before ordering.</small></section>`;
+ const style=document.createElement('style');style.textContent='.johe-ring-finder{display:grid;gap:16px;color:var(--ink);overflow-wrap:anywhere}.johe-ring-finder h3,.johe-ring-finder p{margin:0}.johe-ring-finder details{padding:16px;border:1px solid #d9d0c5;border-radius:8px;overflow:auto}.johe-ring-finder input[type=range]{width:100%;accent-color:#796451}.johe-ring-grid{min-height:220px;display:grid;place-items:center;overflow:auto;background-color:#f4f0ea;background-image:linear-gradient(#ddd6cc 1px,transparent 1px),linear-gradient(90deg,#ddd6cc 1px,transparent 1px);background-size:20px 20px;border-radius:8px}.johe-ring-grid [data-circle]{box-sizing:content-box;border:3px solid #999;box-shadow:0 0 0 1px #777,inset 0 0 0 1px white;display:grid;place-items:center;border-radius:50%;background:#ffffff66;flex:none}.johe-ring-finder small{font-size:12px;opacity:.8}';document.head.append(style);
+ new MutationObserver(()=>{const root=panel.querySelector('.johe-ring-finder');if(!root||root.dataset.ready)return;root.dataset.ready='1';const q=s=>root.querySelector(s),cal=q('[data-cal]'),diam=q('[data-diameter]'),confirm=q('[data-confirm]'),btn=q('[data-select-ring]');let match;
+ function render(){const scale=Number(cal.value)*96/25.4,d=Number(diam.value),c=d*Math.PI,n=Math.round(c-40);q('[data-cal-line]').style.width=85.6*scale+'px';q('[data-circle]').style.width=q('[data-circle]').style.height=d*scale+'px';q('[data-ring-number]').textContent=n;q('[data-measure]').textContent='Diameter: '+d.toFixed(2)+' mm · Circumference: '+c.toFixed(2)+' mm';match=options.find(o=>o.n===n&&!o.input.disabled);q('[data-fit]').textContent=match?'Estimated Indian size '+n+' — confirm with store chart.':'Estimated Indian size '+n+' — not available in this product.';btn.disabled=!confirm.checked||!match;btn.textContent=match?'Select size '+n:'Size unavailable';}
+ cal.addEventListener('input',()=>{confirm.checked=false;render()});diam.addEventListener('input',render);confirm.addEventListener('change',render);btn.addEventListener('click',()=>{if(!match||match.input.disabled||!confirm.checked)return;match.input.click();document.querySelector('#drawer').close()});render();
+ }).observe(panel,{childList:true,subtree:true});
+});
+</script>
+
 <?php wp_footer(); ?>
 </body></html>
