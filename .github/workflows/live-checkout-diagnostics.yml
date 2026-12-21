@@ -1,4 +1,4 @@
-name: JOHE live checkout diagnostics
+name: JOHE live ring size guide
 on:
   push:
     branches: [development/woocommerce-integration]
@@ -18,7 +18,7 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - name: Apply checkout-only Easebuzz logo styling
+      - name: Apply targeted ring size guide
         run: |
           set -eu
           cat > "$RUNNER_TEMP/remote" <<'REMOTE'
@@ -26,28 +26,58 @@ jobs:
           cd "$HOME/domains/johe.in/public_html"
           test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
           test -f wp-content/mu-plugins/johe-wpbingo-order-compat.php
-          test -f wp-content/themes/johe-theme/assets/pages.css
-          target=wp-content/themes/johe-theme/assets/pages.css
-          test ! -L "$target"
-          if ! grep -q 'JOHE Easebuzz compact logo' "$target"; then
-            cp -p "$target" "$HOME/johe-private-backups/pages-before-logo-$(date +%s).css"
-            cat >> "$target" <<'CSS'
-
-          /* JOHE Easebuzz compact logo */
-          body.woocommerce-checkout #payment .payment_method_payeasebuzz img,
-          body.woocommerce-checkout #payment img[src*="easebuzz" i],
-          body.woocommerce-checkout #payment img[alt*="easebuzz" i] {
-            width: auto !important;
-            height: auto !important;
-            max-width: 85px !important;
-            max-height: 24px !important;
-            object-fit: contain !important;
-            vertical-align: middle !important;
-          }
-          CSS
-          fi
-          grep -A 11 'JOHE Easebuzz compact logo' "$target"
-          echo "Live CSS updated; order compatibility plugin retained"
+          theme=wp-content/themes/johe-theme
+          backup="$HOME/johe-private-backups/ring-guide-$(date +%s)"
+          mkdir -p "$backup"
+          for file in footer.php inc/product.php woocommerce/single-product.php assets/pages.css; do
+            test -f "$theme/$file"
+            test ! -L "$theme/$file"
+            mkdir -p "$backup/$(dirname "$file")"
+            cp -p "$theme/$file" "$backup/$file"
+          done
+          export theme backup
+          python3 - <<'PY'
+          import os,re,pathlib,subprocess
+          root=pathlib.Path(os.environ['theme'])
+          backup=pathlib.Path(os.environ['backup'])
+          p=root/'footer.php'
+          s=p.read_text()
+          script="<script>\ndocument.addEventListener('DOMContentLoaded',function(){\n const form=document.querySelector('#product-form'), panel=document.querySelector('#drawer-body');\n if(!form||!panel)return;\n const group=Array.from(form.querySelectorAll('.variant-group')).find(g=>g.querySelector('[data-open=\"size\"]'));\n if(!form.querySelector('[data-open=\"size\"]'))return;\n const options=Array.from(group?group.querySelectorAll('input[type=radio]'):[]).map(input=>({input,n:Number(input.closest('label').textContent.trim().replace(/^(?:ind(?:ian)?\\s*(?:ring\\s*)?size\\s*:?\\s*|size\\s*)/i,''))})).filter(o=>Number.isInteger(o.n)&&o.n>=1&&o.n<=35);\n const template=document.querySelector('#size-template');\n template.innerHTML=`<section class=\"johe-ring-finder\"><p class=\"eyebrow\">THE PERFECT FIT</p><h3>Measure your ring</h3><p>Place a ring that fits you on the screen. Adjust the slider until the circle matches its inner edge.</p><div class=\"johe-ring-grid\"><div data-circle><span data-ring-number></span></div></div><label>Inner diameter <input data-diameter type=\"range\" min=\"13\" max=\"24\" step=\"0.05\" value=\"16.55\"></label><div class=\"johe-measurements\" data-measure aria-live=\"polite\"></div><p data-fit aria-live=\"polite\"></p><button type=\"button\" class=\"button full\" data-select-ring disabled>Select size</button><small>Screen measurements are approximate and vary by device and zoom. Confirm your size with the JOHÉ team before ordering.</small></section>`;\n const style=document.createElement('style');style.textContent='.johe-measurements{display:grid;grid-template-columns:1fr 1fr;border-block:1px solid #ddd6cc;padding:14px 0;gap:12px}.johe-measurements div{display:grid;gap:5px;text-align:center}.johe-measurements div+div{border-left:1px solid #ddd6cc}.johe-measurements strong{font-size:19px;font-weight:500}.johe-ring-finder summary{cursor:pointer;font-size:13px}.johe-ring-finder h4{margin:0;font-weight:500}.johe-ring-finder{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:16px;color:var(--ink);overflow-wrap:anywhere}.johe-ring-finder h3,.johe-ring-finder p{margin:0}.johe-ring-finder details{padding:16px;border:1px solid #d9d0c5;border-radius:8px;overflow:auto}.johe-ring-finder input[type=range]{width:100%;accent-color:#796451}.johe-ring-grid{min-height:220px;display:grid;place-items:center;overflow:auto;background-color:#f4f0ea;background-image:linear-gradient(#ddd6cc 1px,transparent 1px),linear-gradient(90deg,#ddd6cc 1px,transparent 1px);background-size:20px 20px;border-radius:8px}.johe-ring-grid [data-circle]{box-sizing:content-box;border:3px solid #999;box-shadow:0 0 0 1px #777,inset 0 0 0 1px white;display:grid;place-items:center;border-radius:50%;background:#ffffff66;flex:none}.johe-ring-finder small{font-size:12px;opacity:.8}';document.head.append(style);\n new MutationObserver(()=>{const root=panel.querySelector('.johe-ring-finder');if(!root||root.dataset.ready)return;root.dataset.ready='1';const q=s=>root.querySelector(s),diam=q('[data-diameter]'),btn=q('[data-select-ring]');let match;\n function render(){const scale=96/25.4,d=Number(diam.value),c=d*Math.PI,n=Math.round(c-40);q('[data-circle]').style.width=q('[data-circle]').style.height=d*scale+'px';q('[data-ring-number]').textContent=n;q('[data-measure]').innerHTML='<div><small>INNER DIAMETER</small><strong>'+d.toFixed(2)+' mm</strong></div><div><small>CIRCUMFERENCE</small><strong>'+c.toFixed(2)+' mm</strong></div>';match=options.find(o=>o.n===n&&!o.input.disabled);q('[data-fit]').textContent=match?'Estimated Indian size '+n+' — confirm with store chart.':'Estimated Indian size '+n+' — not available in this product.';btn.disabled=!match;btn.textContent=match?'Select size '+n:'Size unavailable';}\n diam.addEventListener('input',render);btn.addEventListener('click',()=>{if(!match||match.input.disabled)return;match.input.click();document.querySelector('#drawer').close()});render();\n }).observe(panel,{childList:true,subtree:true});\n});\n</script>"
+          s=re.sub(r"<script>\s*document\.addEventListener\('DOMContentLoaded',function\(\)\{(?=\s*const form=document\.querySelector\('#product-form'\))[^]*?</script>".replace('[^]','[\\s\\S]'),'',s) if False else s
+          s=re.sub(r"<script>\s*document\.addEventListener\('DOMContentLoaded',function\(\)\{(?=\s*const form=document\.querySelector\('#product-form'\))[\s\S]*?</script>",'',s)
+          assert '<?php wp_footer(); ?>' in s
+          s=s.replace('<?php wp_footer(); ?>',script+'\n<?php wp_footer(); ?>',1)
+          # Use existing icon link outside purchase form; locate size field by explicit attribute marker.
+          s=s.replace("g=>g.querySelector('[data-open=\"size\"]')","g=>g.hasAttribute('data-ring-size-group') || g.querySelector('[data-open=\"size\"]')")
+          s=s.replace("if(!form.querySelector('[data-open=\"size\"]'))return;","if(!document.querySelector('.johe-product-detail [data-open=\"size\"]'))return;")
+          q=root/'inc/product.php'
+          t=q.read_text()
+          t=re.sub(r'<\?php if \( ! \$quick && \$is_ring && [^\n]*?\?>\s*(?:<div class="detail-actions">)?<button[^>]*data-open="size"[^>]*>.*?</button>(?:</div>)?<\?php endif; \?>','',t)
+          needle='<fieldset class="variant-group"><legend>'
+          assert needle in t
+          t=t.replace(needle,'''<fieldset class="variant-group" <?php if ( 'size' === johe_group( $label ) ) echo 'data-ring-size-group'; ?>><legend>''',1)
+          u=root/'woocommerce/single-product.php'
+          v=u.read_text()
+          pattern=r"<\?php if \( [^\n]*?'Rings' === johe_category_name\( \$product \) \) : \?><div class=\"detail-actions\"><button type=\"button\" data-open=\"size\">.*?</button></div><\?php endif; \?>"
+          replacement="""<?php $johe_ring = preg_match( '/\\brings?\\b/i', $product->get_name() ); foreach ( (array) get_the_terms( $product->get_id(), 'product_cat' ) as $term ) { if ( isset( $term->name ) && preg_match( '/\\brings?\\b/i', $term->name ) ) $johe_ring = true; } if ( $johe_ring ) : ?><div class="detail-actions"><button type="button" data-open="size"><?php johe_icon( 'ruler' ); ?>Size Guide</button></div><?php endif; ?>"""
+          v,n=re.subn(pattern,lambda m:replacement,v)
+          assert n==1, 'Expected existing icon link not found'
+          css=root/'assets/pages.css'
+          w=css.read_text()
+          if 'Ring size guide: align ruler' not in w:
+           w+='\n/* Ring size guide: align ruler */\n.johe-product-detail button[data-open="size"]{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.4;vertical-align:middle;white-space:nowrap}\n.johe-product-detail button[data-open="size"] svg{display:block;width:16px;height:16px;flex:0 0 16px;margin:0;align-self:center}\n'
+          changes={p:s,q:t,u:v,css:w}
+          for file,content in changes.items():
+           tmp=file.with_name(file.name+'.ring-test')
+           tmp.write_text(content)
+           if file.suffix=='.php': subprocess.run(['php','-l',str(tmp)],check=True)
+          for file in changes:
+           tmp=file.with_name(file.name+'.ring-test')
+           os.chmod(tmp,file.stat().st_mode & 0o777)
+           os.replace(tmp,file)
+          print('Ring guide applied; backups:',backup)
+          PY
+          test -f wp-content/mu-plugins/johe-wpbingo-order-compat.php
           REMOTE
           command -v sshpass >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y sshpass)
           mkdir -p ~/.ssh
