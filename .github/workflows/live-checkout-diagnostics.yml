@@ -18,191 +18,15 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - name: Validate and install opt-in checkout observer for one hour
+      - name: Collect sanitized checkout events and remove the matching temporary observer
         run: |
           set -eu
-          cd "$RUNNER_TEMP"
-          cat > observer.php <<'PHPSOURCE'
-          <?php
-          /**
-           * Plugin Name: JOHE temporary checkout observation
-           * Expires one hour after installation. No changes to checkout data.
-           */
-          defined('ABSPATH') || exit;
-          (function () {
-              if (time() >= (int) @filemtime(__FILE__) + 3600) return;
-              if (defined('WP_CLI') && WP_CLI) {
-                  define('JOHE_TRACE_READY_2', true);
-                  return;
-              }
-              if (($_SERVER['HTTP_HOST'] ?? '') !== 'johe.in') return;
-              $check = static function ($v) {
-                  return is_string($v) && strlen($v) === 24 &&
-                      hash_equals('41800571d2888cfe13e39320b1f0cd0d64ef441573ed35612fb8517e483c8c05', hash('sha256', $v));
-              };
-              $cookie = '__Host-johe_observe';
-              $method = $_SERVER['REQUEST_METHOD'] ?? '';
-              $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
-              if ($method === 'GET' && in_array($path, ['/checkout/', '/checkout'], true) && $check($_GET['johe_check'] ?? null)) {
-                  if (headers_sent()) return;
-                  if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
-                  header('Cache-Control: private, no-store, max-age=0');
-                  header('Referrer-Policy: no-referrer');
-                  setcookie($cookie, $_GET['johe_check'], ['expires'=>time()+900,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
-                  add_action('wp_footer', static function () {
-                      echo '<div role="status" style="position:fixed;left:8px;bottom:8px;z-index:99999;pointer-events:none;background:#5e2316;color:white;font:13px sans-serif;padding:6px 12px">JOHE test active</div>';
-                  });
-                  return;
-              }
-              if ($method !== 'POST' || ($_GET['wc-ajax'] ?? '') !== 'checkout' || !$check($_COOKIE[$cookie] ?? null)) return;
-              $file = dirname(ABSPATH, 3).'/johe-private-backups/checkout-observe-v2.log';
-              if (!is_file($file) || !is_writable($file) || @filesize($file) > 262144) return;
-              $events = ['start'];
-              $stage = 'bootstrap';
-              $active = [];
-              $location = static function ($file, $line) {
-                  $file = str_replace('\\','/',(string)$file);
-                  if (preg_match('~/(plugins|themes|mu-plugins)/([a-zA-Z0-9_.-]+)/~', $file, $m)) $slug=$m[2];
-                  else $slug='core';
-                  return $slug.'/'.preg_replace('/[^a-zA-Z0-9_.-]/','',basename($file)).':'.(int)$line;
-              };
-              $mark = static function ($label) use (&$events) {
-                  if (count($events) >= 110) array_splice($events, 12, 25);
-                  $events[] = $label;
-              };
-              register_shutdown_function(static function () use (&$events, &$active, &$stage, $file, $location) {
-                  $last=error_get_last();
-                  $events[]='end='.$stage.' status='.(int)http_response_code();
-                  foreach ($active as $label) $events[]='interrupted='.$label;
-                  if ($last && in_array($last['type'], [E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR,E_RECOVERABLE_ERROR], true)) {
-                      $events[]='fatal='.$last['type'].' '.$location($last['file'],$last['line']);
-                  }
-                  if (is_file($file)) @file_put_contents($file, gmdate('c').' '.implode(' | ', $events).PHP_EOL, FILE_APPEND | LOCK_EX);
-              });
-              $trace = static function ($reason) use ($location, $mark) {
-                  $where=[];
-                  foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 15) as $frame) {
-                      if (isset($frame['file']) && $frame['file']!==__FILE__ && strpos($frame['file'],'wp-content/')!==false) {
-                          $where[]=$location($frame['file'],$frame['line']??0);
-                      }
-                  }
-                  $mark($reason.' '.implode(' ',array_slice($where,0,5)));
-              };
-              foreach (['wp_die_ajax_handler','wp_die_handler','wp_redirect','woocommerce_add_error','woocommerce_payment_successful_result'] as $h) {
-                  add_filter($h, static function ($value) use ($trace,$h) {
-                      $trace($h);
-                      return $value;
-                  }, PHP_INT_MAX, 1);
-              }
-              add_action('woocommerce_after_checkout_validation',static function ($data,$errors) use ($mark) {
-                  if (is_object($errors) && method_exists($errors,'get_error_codes')) $mark('validation_errors='.count($errors->get_error_codes()));
-              },PHP_INT_MAX,2);
-              // Restrict observation to the opted-in AJAX request. Do not wrap any filters.
-              add_action('wc_ajax_checkout', static function () use (&$active,$mark,$location) {
-                  global $wp_filter;
-                  $actions = ['woocommerce_checkout_create_order','woocommerce_before_order_object_save','transition_post_status','new_to_wc-pending','wc-pending_shop_order','clean_post_cache','save_post_shop_order','save_post','wp_insert_post','wp_after_insert_post','woocommerce_new_order','woocommerce_after_order_object_save','woocommerce_checkout_update_order_meta','woocommerce_checkout_order_created','woocommerce_checkout_order_processed'];
-                  foreach ($actions as $tag) {
-                      if (!isset($wp_filter[$tag]->callbacks)) continue;
-                      foreach ($wp_filter[$tag]->callbacks as $priority=>$group) {
-                          foreach ($group as $id=>$entry) {
-                              $fn=$entry['function'];
-                              try {
-                                  if (is_array($fn)) $r=new ReflectionMethod($fn[0],$fn[1]);
-                                  elseif ($fn instanceof Closure || (is_string($fn) && strpos($fn,'::')===false)) $r=new ReflectionFunction($fn);
-                                  else continue;
-                                  if (!$r->getFileName() || $r->getFileName()===__FILE__ || strpos($r->getFileName(),'wp-content/')===false) continue;
-                                  foreach ($r->getParameters() as $param) if ($param->isPassedByReference()) continue 2;
-                                  $name=preg_replace('/[^A-Za-z0-9_]/','',$r->getName());
-                                  $label=$tag.' '.$location($r->getFileName(),$r->getStartLine()).' '.$name;
-                                  $wp_filter[$tag]->callbacks[$priority][$id]['function']=static function (...$args) use ($fn,$label,&$active,$mark,$location) {
-                                      $active[]=$label;
-                                      try {
-                                          return $fn(...$args);
-                                      } catch (Throwable $e) {
-                                          $mark('exception='.$label.' '.preg_replace('/[^A-Za-z0-9_]/','',explode("\0",get_class($e))[0]).' '.$location($e->getFile(),$e->getLine()));
-                                          throw $e;
-                                      } finally {
-                                          array_pop($active);
-                                      }
-                                  };
-                              } catch (ReflectionException $ignored) {}
-                          }
-                      }
-                  }
-              }, -999999, 0);
-              $steps=['wc_ajax_checkout','woocommerce_before_checkout_process','woocommerce_after_checkout_validation','woocommerce_checkout_create_order','woocommerce_before_order_object_save','clean_post_cache','transition_post_status','save_post_shop_order','save_post','wp_insert_post','wp_after_insert_post','woocommerce_new_order','woocommerce_before_order_item_object_save','woocommerce_after_order_item_object_save','woocommerce_after_order_object_save','woocommerce_checkout_order_exception','woocommerce_checkout_update_order_meta','woocommerce_checkout_order_created','woocommerce_checkout_order_processed'];
-              foreach ($steps as $tag) {
-                  foreach ([-999998,999998] as $priority) {
-                      add_action($tag, static function () use (&$stage,$tag,$priority,$mark) {
-                          $stage=$tag.($priority<0?':in':':out');
-                          $mark($stage);
-                      },$priority,0);
-                  }
-              }
-              foreach (['add_post_meta','added_post_meta','update_post_meta','updated_post_meta'] as $tag) {
-                  add_action($tag, static function () use (&$stage,$tag,$mark) {
-                      static $first=true;
-                      if ($first) { $first=false; $stage=$tag; $mark($tag); }
-                  },-999998,0);
-              }
-          })();
-          PHPSOURCE
-          php -l observer.php
-          mkdir -p smoke/wp-content/plugins/example smoke/domains/johe.in/public_html smoke/johe-private-backups
-          touch smoke/johe-private-backups/checkout-observe-v2.log
-          php -r '$s=file_get_contents("observer.php"); $s=str_replace("41800571d2888cfe13e39320b1f0cd0d64ef441573ed35612fb8517e483c8c05",hash("sha256",str_repeat("a",24)),$s); file_put_contents("smoke/observer.php",$s);'
-          cat > smoke/wp-content/plugins/example/smoke.php <<'PHPTEST'
-          <?php
-          define('ABSPATH',dirname(__DIR__,3).'/domains/johe.in/public_html/');
-          define('HOOKTEST',true);
-          $wp_filter=[];
-          function add_filter($tag,$fn,$priority=10,$n=1) {
-              global $wp_filter;
-              if (!isset($wp_filter[$tag])) $wp_filter[$tag]=(object)['callbacks'=>[]];
-              $wp_filter[$tag]->callbacks[$priority][]=['function'=>$fn,'accepted_args'=>$n];
-          }
-          function add_action(...$args) {add_filter(...$args);}
-          function expect_ok($ok) {if (!$ok) throw new RuntimeException('Trace isolation check failed');}
-          $_SERVER=['HTTP_HOST'=>'johe.in','REQUEST_METHOD'=>'POST','REQUEST_URI'=>'/?wc-ajax=checkout'];
-          $_GET=['wc-ajax'=>'checkout'];
-          $plugin=dirname(__DIR__,3).'/observer.php';
-          require $plugin;
-          expect_ok(empty($wp_filter));
-          $_COOKIE['__Host-johe_observe']=str_repeat('a',24);
-          $_GET['wc-ajax']='update_order_review';
-          require $plugin;
-          expect_ok(empty($wp_filter));
-          $_GET['wc-ajax']='checkout';
-          require $plugin;
-          expect_ok(isset($wp_filter['wc_ajax_checkout']));
-          $fake=['result'=>'success','redirect'=>'private-test-value'];
-          foreach ($wp_filter['woocommerce_payment_successful_result']->callbacks as $group) foreach ($group as $entry) expect_ok($fake===$entry['function']($fake));
-          add_action('save_post','sample_callback',10,3);
-          foreach ($wp_filter['wc_ajax_checkout']->callbacks as $group) foreach ($group as $entry) $entry['function']();
-          $cb=$wp_filter['save_post']->callbacks[10][0]['function'];
-          expect_ok($cb instanceof Closure);
-          expect_ok($cb(1,$fake,false)===$fake);
-          try { $cb(2,$fake,false); exit(22); } catch (RuntimeException $e) { expect_ok($e->getMessage()==='private-test-value'); }
-          $cb(3,$fake,false);
-          exit(23);
-          function sample_callback($n,$arg,$flag) {
-              if ($n===2) throw new RuntimeException('private-test-value');
-              if ($n===3) exit(0);
-              return $arg;
-          }
-          PHPTEST
-          php smoke/wp-content/plugins/example/smoke.php
-          log=smoke/johe-private-backups/checkout-observe-v2.log
-          grep -q 'interrupted=save_post example/smoke.php' "$log"
-          grep -q 'exception=save_post example/smoke.php' "$log"
-          if grep -q private-test-value "$log"; then exit 24; fi
-          echo "Observer opt-in, return value, exception, early exit and redaction checks passed"
           command -v sshpass >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y sshpass)
           mkdir -p ~/.ssh
-          for attempt in 1 2 3 4; do
-            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then break; fi
-            echo "SSH endpoint unreachable (attempt $attempt/4)"
-            sleep 10
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 12 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then break; fi
+            echo "SSH endpoint unreachable (attempt $attempt/3)"
+            sleep 5
           done
           test -s ~/.ssh/johe_known_hosts || { echo "::error::Hostinger SSH endpoint unreachable"; exit 1; }
           test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
@@ -213,22 +37,28 @@ jobs:
           command -v wp
           test "$(wp option get home --skip-plugins --skip-themes </dev/null)" = "https://johe.in"
           test "$(realpath ../../..)" = "$HOME"
-          umask 077
-          dir="$HOME/johe-private-backups"
           target=wp-content/mu-plugins/johe-checkout-observe-v2.php
+          dir="$HOME/johe-private-backups"
+          log="$dir/checkout-observe-v2.log"
           test -d "$dir"
           test ! -L "$dir"
-          test -d wp-content/mu-plugins
-          test ! -e "$target"
-          test ! -e "$dir/checkout-observe-v2.log"
-          tmp=$(mktemp "$dir/observe.XXXXXX")
-          trap "rm -f -- \"$tmp\"" EXIT
-          cat > "$tmp"
-          php -l "$tmp" >/dev/null
-          touch "$dir/checkout-observe-v2.log"
-          ln "$tmp" "$target" || { rm -f "$dir/checkout-observe-v2.log"; exit 1; }
-          if ! wp eval "echo defined(\"JOHE_TRACE_READY_2\") ? \"observer-present\" : \"observer-missing\";" --skip-plugins --skip-themes --no-color 2>/dev/null | grep observer-present >/dev/null; then
-            rm -f "$target" "$dir/checkout-observe-v2.log"
-            exit 1
+          if test -f "$target"; then
+            test ! -L "$target"
+            printf "%s  %s\n" "4811c8d1a899efca4c11a63adf3e06a23e0beff4c91b1870485921a28d1778db" "$target" | sha256sum -c -
+            rm -- "$target"
           fi
-          echo "Verified observer loaded on johe.in. Auto-disable at $(date -u -d @$(($(stat -c %Y "$target")+3600)) +%FT%TZ)"' < observer.php
+          test ! -e "$target"
+          echo "Observer absent from live mu-plugins"
+          test -f "$log"
+          test ! -L "$log"
+          php -r "
+          \$entries=file(\$argv[1],FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES);
+          echo \"Traced checkouts: \".count(\$entries).PHP_EOL;
+          foreach(array_slice(\$entries,-6) as \$line){
+            \$events=explode(\" | \",\$line);
+            echo \"Trace:\".PHP_EOL;
+            foreach(\$events as \$event){
+              if(preg_match(\"~^(?:wc_ajax_checkout|woocommerce_[a-z_]+|clean_post_cache|transition_post_status|save_post(?:_shop_order)?|wp_insert_post|wp_after_insert_post|(?:add|added|update|updated)_post_meta):(in|out)\\\\z~D\", \$event) ||
+                preg_match(\"~^(?:validation_errors=|end=|interrupted=|exception=|fatal=|wp_die_ajax_handler|wp_die_handler|wp_redirect|woocommerce_add_error|woocommerce_payment_successful_result)[a-zA-Z0-9 /.:_=-]{0,500}\\\\z~D\", \$event)) echo \"  \".\$event.PHP_EOL;
+            }
+          }" "$log"'
