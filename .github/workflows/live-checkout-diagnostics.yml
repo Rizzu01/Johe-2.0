@@ -38,5 +38,14 @@ jobs:
           for f in wp-content/advanced-cache.php wp-content/object-cache.php; do if test -f "$f"; then echo "$f present"; fi; done
           wp config get WP_CACHE --type=constant 2>/dev/null || true
           wp config get WP_DEBUG --type=constant 2>/dev/null || true
-          echo "Checkout-related theme hook locations:"
-          grep -RInE "woocommerce_checkout_process|woocommerce_check_cart_items|woocommerce_after_checkout_validation|woocommerce_before_checkout_process|template_redirect|WC_DOING_AJAX" wp-content/themes/johe-theme --include="*.php" | cut -c1-240 | head -80 || true'
+          echo "Cache and snippet metadata:"
+          wp option list --search="wpo%cache%" --fields=option_name --skip-plugins --skip-themes
+          wp option list --search="wpo%minify%" --fields=option_name --skip-plugins --skip-themes
+          prefix=$(wp db prefix --skip-plugins --skip-themes)
+          wp db query "SELECT id,name,scope,active FROM ${prefix}snippets WHERE active=1" || true
+          echo "Plugin checkout hook files:"
+          grep -RlE "woocommerce_checkout_process|woocommerce_check_cart_items|woocommerce_after_checkout_validation|woocommerce_before_checkout_process" wp-content/plugins/woo-save-abandoned-carts wp-content/plugins/flexible-checkout-fields wp-content/plugins/woocommerce_easebuzz_plugin wp-content/plugins/webplanex-gst-invoice-india --include="*.php" | head -60 || true
+          echo "Cache drop-in ownership:"
+          grep -iE "WP-Optimize|LiteSpeed|WPO_CACHE" wp-content/advanced-cache.php | head -8 | cut -c1-160 || true
+          echo "Debug log error categories (no customer data):"
+          if test -f wp-content/debug.log; then grep -oE "PHP (Fatal error|Parse error|Warning|Notice)" wp-content/debug.log | sort | uniq -c || true; fi'
