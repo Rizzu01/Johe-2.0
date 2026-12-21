@@ -104,6 +104,12 @@ function johe_card( $item ) {
 }
 
 function johe_purchase( $item, $quick = false ) {
+	$is_ring = false;
+	foreach ( (array) get_the_terms( $item->get_id(), 'product_cat' ) as $term ) {
+		if ( isset( $term->name ) && preg_match( '/\brings?\b/i', $term->name ) ) $is_ring = true;
+	}
+	if ( preg_match( '/\brings?\b/i', $item->get_name() ) ) $is_ring = true;
+	$guide_shown = false;
 	$variable = $item->is_type( 'variable' );
 	$choices = array();
 	$variations = $variable ? $item->get_available_variations( 'objects' ) : array();
@@ -135,12 +141,13 @@ function johe_purchase( $item, $quick = false ) {
 		$label = wc_attribute_label( $attr->get_name(), $item );
 		?>
 		<fieldset class="variant-group"><legend><?php echo esc_html( ( $quick ? 'Choose ' : '' ) . $label ); ?>
-		<?php if ( ! $quick && 'size' === johe_group( $label ) ) : ?><button type="button" data-open="size">Size guidance</button><?php endif; ?></legend>
+		<?php if ( ! $quick && $is_ring && 'size' === johe_group( $label ) ) :  $guide_shown = true; ?><button type="button" data-open="size">Size Guide</button><?php endif; ?></legend>
 		<div class="options"><?php foreach ( johe_available_options( $item, $attr, $variations ) as $value => $name ) : ?>
 			<label class="option"><input type="radio" required name="<?php echo esc_attr( wc_variation_attribute_name( $attr->get_name() ) ); ?>" value="<?php echo esc_attr( $value ); ?>">
 			<span><?php if ( 'colour' === johe_group( $label ) ) { johe_swatch( $name ); } echo esc_html( $name ); ?></span></label>
 		<?php endforeach; ?></div></fieldset>
 	<?php endforeach; ?>
+	<?php if ( ! $quick && $is_ring && ! $guide_shown ) : ?><button class="text-link" type="button" data-open="size">Size Guide</button><?php endif; ?>
 	<?php if ( $variable ) : ?><button class="text-link" type="reset">Clear options</button><div class="preview-note" role="status" data-status>Choose your options to see availability.</div><?php endif; ?>
 	<div class="<?php echo $quick ? 'quick-submit' : 'product-purchase'; ?>">
 	<?php if ( ! $quick ) : ?>
