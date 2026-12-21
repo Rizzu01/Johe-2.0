@@ -15,7 +15,7 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - name: Install temporary checkout stage trace
+      - name: Collect checkout trace and remove temporary plugin
         run: |
           set -eu
           sudo apt-get update -qq
@@ -38,13 +38,7 @@ jobs:
           for f in wp-content/advanced-cache.php wp-content/object-cache.php; do if test -f "$f"; then echo "$f present"; fi; done
           wp config get WP_CACHE --type=constant 2>/dev/null || true
           wp config get WP_DEBUG --type=constant 2>/dev/null || true
-          umask 077
-          mkdir -p "$HOME/johe-private-backups" wp-content/mu-plugins
-          test "$(realpath ../../..)" = "$HOME"
-          trace=wp-content/mu-plugins/johe-temporary-checkout-trace.php
-          test ! -e "$trace"
-          printf %s "PD9waHAKaWYgKCFpc3NldCgkX0dFVFsid2MtYWpheCJdKSB8fCAkX0dFVFsid2MtYWpheCJdICE9PSAiY2hlY2tvdXQiKSByZXR1cm47CmlmICh0aW1lKCkgLSBmaWxlbXRpbWUoX19GSUxFX18pID4gMTgwMCkgcmV0dXJuOwokc3RhZ2UgPSAibXUtcGx1Z2luLWxvYWRlZCI7CiRsb2cgPSBkaXJuYW1lKEFCU1BBVEgsIDMpIC4gIi9qb2hlLXByaXZhdGUtYmFja3Vwcy9jaGVja291dC10cmFjZS5sb2ciOwokd3JpdGUgPSBzdGF0aWMgZnVuY3Rpb24oJG1lc3NhZ2UpIHVzZSAoJGxvZykgeyBAZmlsZV9wdXRfY29udGVudHMoJGxvZywgZ21kYXRlKCJjIikuIiAiLiRtZXNzYWdlLlBIUF9FT0wsIEZJTEVfQVBQRU5EIHwgTE9DS19FWCk7IH07CiR3cml0ZSgicmVxdWVzdC1zdGFydCIpOwpyZWdpc3Rlcl9zaHV0ZG93bl9mdW5jdGlvbihzdGF0aWMgZnVuY3Rpb24oKSB1c2UgKCYkc3RhZ2UsJHdyaXRlKSB7ICRlPWVycm9yX2dldF9sYXN0KCk7ICR3cml0ZSgic2h1dGRvd24gc3RhZ2U9Ii4kc3RhZ2UuIiBzdGF0dXM9Ii5odHRwX3Jlc3BvbnNlX2NvZGUoKS4iIGxhc3RfZXJyb3JfdHlwZT0iLigkZSA/IChpbnQpJGVbInR5cGUiXSA6IDApKTsgfSk7CmZvcmVhY2ggKFsicGx1Z2luc19sb2FkZWQiLCJpbml0Iiwid3BfbG9hZGVkIiwid2NfYWpheF9jaGVja291dCIsIndvb2NvbW1lcmNlX2JlZm9yZV9jaGVja291dF9wcm9jZXNzIiwid29vY29tbWVyY2VfY2hlY2tvdXRfcHJvY2VzcyIsIndvb2NvbW1lcmNlX2FmdGVyX2NoZWNrb3V0X3ZhbGlkYXRpb24iLCJ3b29jb21tZXJjZV9jaGVja291dF9jcmVhdGVfb3JkZXIiLCJ3b29jb21tZXJjZV9jaGVja291dF9vcmRlcl9jcmVhdGVkIiwid29vY29tbWVyY2VfY2hlY2tvdXRfb3JkZXJfcHJvY2Vzc2VkIiwid29vY29tbWVyY2VfcGF5bWVudF9zdWNjZXNzZnVsX3Jlc3VsdCJdIGFzICRob29rKSB7CiBmb3JlYWNoIChbLTk5OTk5OSw5OTk5OTldIGFzICRwcmlvcml0eSkgewogYWRkX2FjdGlvbigkaG9vaywgc3RhdGljIGZ1bmN0aW9uKCkgdXNlICgmJHN0YWdlLCR3cml0ZSwkaG9vaywkcHJpb3JpdHkpIHsgJHN0YWdlPSRob29rLigkcHJpb3JpdHk8MD8iOmVudGVyIjoiOmxlYXZlIik7ICR3cml0ZSgkc3RhZ2UpOyB9LCRwcmlvcml0eSwwKTsKIH0KfQo=" | base64 -d > "$trace.tmp"
-          php -l "$trace.tmp"
-          mv "$trace.tmp" "$trace"
-          chmod 600 "$trace"
-          echo "Temporary checkout trace installed; expires after 30 minutes; no customer data recorded"'
+          log="$HOME/johe-private-backups/checkout-trace.log"
+          if test -f "$log"; then tail -100 "$log"; else echo "No checkout trace log found"; fi
+          rm -f wp-content/mu-plugins/johe-temporary-checkout-trace.php
+          echo "Temporary trace plugin removed"'
