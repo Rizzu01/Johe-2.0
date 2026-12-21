@@ -38,16 +38,10 @@ jobs:
           for f in wp-content/advanced-cache.php wp-content/object-cache.php; do if test -f "$f"; then echo "$f present"; fi; done
           wp config get WP_CACHE --type=constant 2>/dev/null || true
           wp config get WP_DEBUG --type=constant 2>/dev/null || true
-          echo "Temporarily bypass WordPress page cache for checkout isolation"
-          umask 077
-          mkdir -p "$HOME/johe-private-backups"
-          backup="$HOME/johe-private-backups/wp-config-before-cache-test-$(date -u +%Y%m%d-%H%M%S).php"
-          cp -p wp-config.php "$backup"
-          chmod 600 "$backup"
-          if ! wp config set WP_CACHE false --raw --type=constant || ! php -l wp-config.php || ! grep -Eq "WP_CACHE.{0,12}false" wp-config.php; then
-            cp -p "$backup" wp-config.php
-            echo "::error::Cache change verification failed; restored config"
-            exit 1
-          fi
-          echo "WP_CACHE=false verified; backup retained outside web root"
-          echo "No plugins, payment settings, orders or theme changed"'
+          echo "Restore original page-cache constant after unsuccessful isolation"
+          wp config set WP_CACHE true --raw --type=constant
+          php -l wp-config.php
+          echo "Inspect active snippets using WordPress database API"
+          wp eval "\$db=\$GLOBALS[\"wpdb\"]; \$rows=\$db->get_results(\"SELECT id,name,scope FROM \".\$db->prefix.\"snippets WHERE active=1\"); foreach(\$rows as \$row) { echo json_encode(\$row).PHP_EOL; }" --skip-plugins --skip-themes
+          echo "Inspect checkout validation callbacks"
+          grep -nE "add_action|add_filter|wp_die|exit;|die\(" wp-content/plugins/flexible-checkout-fields/classes/filed-validation.php wp-content/plugins/webplanex-gst-invoice-india/includes/class-webplanex-gst-custom-fields.php | cut -c1-220 | head -80 || true'
