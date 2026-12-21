@@ -18,155 +18,37 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          sparse-checkout: wordpress/mu-plugins
-      - name: Verify and install the WPBingo order compatibility plugin
+      - name: Apply checkout-only Easebuzz logo styling
         run: |
           set -eu
-          set -o pipefail
-          guard=wordpress/mu-plugins/johe-wpbingo-order-compat.php
-          test "$(git hash-object "$guard")" = "16d81523af30067e4b95461e0dccd368983d004f"
-          php -l "$guard"
-          cat > "$RUNNER_TEMP/test.php" <<'SMOKE'
-          <?php
-          define('ABSPATH', __DIR__.'/');
-          $hooks = [];
-          $calls = [];
-          function get_stylesheet() { return 'johe-theme'; }
-          function bwp_page_save_meta($id) { $GLOBALS['calls'][] = $id; }
-          function add_action($tag,$cb,$priority=10,$args=1) { $GLOBALS['hooks'][$tag][$cb]=[$priority,$args]; }
-          function has_action($tag,$cb) { return $GLOBALS['hooks'][$tag][$cb][0]??false; }
-          function remove_action($tag,$cb,$priority) {
-              if (has_action($tag,$cb)!==$priority) return false;
-              unset($GLOBALS['hooks'][$tag][$cb]);
-              return true;
-          }
-          function simulate_save($type,$id) {
-              $post=(object)['post_type'=>$type];
-              foreach (['save_post_'.$type,'save_post'] as $hook) {
-                  foreach (($GLOBALS['hooks'][$hook]??[]) as $fn=>$entry) $fn(...array_slice([$id,$post,true],0,$entry[1]));
-              }
-          }
-          require $argv[1];
-          simulate_save('shop_order',1);
-          add_action('save_post','bwp_page_save_meta');
-          simulate_save('page',2);
-          simulate_save('shop_order',3);
-          simulate_save('shop_order',4);
-          simulate_save('page',5);
-          if ($calls!==[2,5]) exit(1);
-          echo "Isolation, repeat saves and page handling passed\n";
-          SMOKE
-          php "$RUNNER_TEMP/test.php" "$PWD/$guard"
-          cat > "$RUNNER_TEMP/remote-template" <<'REMOTE'
-          set -euo pipefail
+          cat > "$RUNNER_TEMP/remote" <<'REMOTE'
+          set -eu
           cd "$HOME/domains/johe.in/public_html"
-          test -f wp-config.php
-          test "$(wp option get home --skip-plugins --skip-themes </dev/null)" = "https://johe.in"
-          test "$(realpath ../../..)" = "$HOME"
-          dir="$HOME/johe-private-backups"
-          test -d "$dir"
-          test ! -L "$dir"
-          test -d wp-content/mu-plugins
-          target=wp-content/mu-plugins/johe-wpbingo-order-compat.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test -f wp-content/mu-plugins/johe-wpbingo-order-compat.php
+          test -f wp-content/themes/johe-theme/assets/pages.css
+          target=wp-content/themes/johe-theme/assets/pages.css
           test ! -L "$target"
-          umask 077
-          tmp=$(mktemp -d "$dir/compat.XXXXXX")
-          trap 'rm -f -- "$tmp/test.php" "$tmp/guard.php"; rmdir "$tmp"' EXIT
-          cat > "$tmp/guard.php" <<'GUARD'
-          __GUARD_SOURCE__
-          GUARD
-          cat > "$tmp/test.php" <<'TEST'
-          <?php
-          if (!defined('WP_CLI') || !WP_CLI || get_stylesheet()!=='johe-theme' || home_url()!=='https://johe.in') exit(2);
-          if (function_exists('Lamora_Header_Builder') || has_action('save_post','bwp_page_save_meta')!==10) exit(3);
-          $guard='johe_guard_wpbingo_order_save';
-          if (getenv('CHECK_MODE')==='preview') {
-              if (function_exists($guard)) exit(4);
-              require getenv('CHECK_GUARD');
+          if ! grep -q 'JOHE Easebuzz compact logo' "$target"; then
+            cp -p "$target" "$HOME/johe-private-backups/pages-before-logo-$(date +%s).css"
+            cat >> "$target" <<'CSS'
+
+          /* JOHE Easebuzz compact logo */
+          body.woocommerce-checkout #payment .payment_method_payeasebuzz img,
+          body.woocommerce-checkout #payment img[src*="easebuzz" i],
+          body.woocommerce-checkout #payment img[alt*="easebuzz" i] {
+            width: auto !important;
+            height: auto !important;
+            max-width: 85px !important;
+            max-height: 24px !important;
+            object-fit: contain !important;
+            vertical-align: middle !important;
           }
-          if (!function_exists($guard) || has_action('save_post_shop_order',$guard)!==PHP_INT_MAX) exit(5);
-          $ref=new ReflectionFunction('bwp_page_save_meta');
-          if (strpos($ref->getFileName(),'/plugins/wpbingo/')===false) exit(6);
-          // Exercise just these handlers, using a synthetic post. Never call wp_insert_post or WC checkout.
-          global $wp_filter;
-          $before=$wp_filter['save_post'];
-          $before_order=$wp_filter['save_post_shop_order'];
-          $oldPost=$GLOBALS['post']??null;
-          $oldData=$_POST;
-          $dummy=new WP_Post((object)['ID'=>0,'post_type'=>'shop_order','post_status'=>'wc-pending']);
-          $_POST=[];
-          $GLOBALS['post']=$dummy;
-          $wp_filter['save_post']=new WP_Hook();
-          $wp_filter['save_post_shop_order']=new WP_Hook();
-          $block=static function($sql) {
-              if (!preg_match('/^\s*(SELECT|SHOW|DESCRIBE)\b/i',$sql)) throw new RuntimeException('Write blocked');
-              return $sql;
-          };
-          add_filter('query',$block,PHP_INT_MAX);
-          $pass=false;
-          try {
-              add_action('save_post','bwp_page_save_meta',10,1);
-              $stack=$GLOBALS['wp_current_filter'];
-              $reproduced=false;
-              try {
-                  do_action('save_post',0,$dummy,false);
-              } catch (Throwable $error) {
-                  if (strpos($error->getMessage(),'Lamora_Header_Builder')===false || basename($error->getFile())!=='function.php' || $error->getLine()!==212) throw $error;
-                  $reproduced=true;
-                  echo 'Check reproduced missing Lamora_Header_Builder at WPBingo function.php line 212'.PHP_EOL;
-              }
-              $GLOBALS['wp_current_filter']=$stack;
-              $wp_filter['save_post']=new WP_Hook();
-              add_action('save_post','bwp_page_save_meta',10,1);
-              if (!$reproduced) throw new RuntimeException('Could not reproduce');
-              if (isset($before->callbacks[10]['bwp_slider_save_meta'])) add_action('save_post','bwp_slider_save_meta',10,1);
-              add_action('save_post_shop_order',$guard,PHP_INT_MAX,0);
-              $calls=0;
-              add_action('save_post',static function() use (&$calls) { ++$calls; },20,0);
-              foreach ([false,true] as $update) {
-                  do_action('save_post_shop_order',0,$dummy,$update);
-                  do_action('save_post',0,$dummy,$update);
-              }
-              $pass=$calls===2 && has_action('save_post','bwp_page_save_meta')===false && has_action('save_post','johe_wpbingo_non_order_page_meta')===10;
-          } catch (Throwable $error) {
-              echo 'Check stopped at '.preg_replace('/[^a-zA-Z0-9_.-]/','',basename($error->getFile())).':'.$error->getLine().PHP_EOL;
-          } finally {
-              remove_filter('query',$block,PHP_INT_MAX);
-              $wp_filter['save_post']=$before;
-              $wp_filter['save_post_shop_order']=$before_order;
-              $GLOBALS['post']=$oldPost;
-              $_POST=$oldData;
-          }
-          if (!$pass) exit(8);
-          echo 'Check isolated order save hooks passed'.PHP_EOL;
-          TEST
-          php -l "$tmp/guard.php" >/dev/null
-          php -l "$tmp/test.php" >/dev/null
-          check_hooks() {
-            CHECK_MODE="$1" CHECK_GUARD="$tmp/guard.php" wp eval-file "$tmp/test.php" --no-color </dev/null 2>/dev/null | grep "^Check "
-          }
-          if test -e "$target"; then
-              cmp -s "$tmp/guard.php" "$target"
-              check_hooks installed
-          else
-              check_hooks preview
-              echo "Preflight passed, installing the order compatibility plugin"
-              ln "$tmp/guard.php" "$target"
-              if ! check_hooks installed; then
-                  if test "$target" -ef "$tmp/guard.php"; then rm -- "$target"; fi
-                  echo "Post-install verification failed. Reverted this install."
-                  exit 1
-              fi
+          CSS
           fi
-          cmp -s "$tmp/guard.php" "$target"
-          test ! -e wp-content/mu-plugins/johe-checkout-observe-v2.php
-          echo "Verified JOHE order compatibility plugin on live; temporary observer absent"
+          grep -A 11 'JOHE Easebuzz compact logo' "$target"
+          echo "Live CSS updated; order compatibility plugin retained"
           REMOTE
-          sed -e "/^__GUARD_SOURCE__$/r $guard" -e '/^__GUARD_SOURCE__$/d' "$RUNNER_TEMP/remote-template" > "$RUNNER_TEMP/remote"
-          bash -n "$RUNNER_TEMP/remote"
           command -v sshpass >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y sshpass)
           mkdir -p ~/.ssh
           for attempt in 1 2 3; do
