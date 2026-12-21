@@ -18,9 +18,42 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - name: Collect sanitized checkout events and remove the matching temporary observer
+      - name: Check WPBingo order hook signatures and error location read-only
         run: |
           set -eu
+          cat > "$RUNNER_TEMP/check.php" <<'SOURCE'
+          <?php
+          if (!defined('WP_CLI') || !WP_CLI || home_url() !== 'https://johe.in') exit(2);
+          if (get_stylesheet() !== 'johe-theme') exit(3);
+          global $wp_filter;
+          foreach (['bwp_page_save_meta','bwp_slider_save_meta'] as $callback) {
+              $prio=has_action('save_post',$callback);
+              if ($prio===false) continue;
+              $ref=new ReflectionFunction($callback);
+              if (strpos($ref->getFileName(),'/plugins/wpbingo/')===false) exit(4);
+              $n=$wp_filter['save_post']->callbacks[$prio][$callback]['accepted_args'];
+              $lines=array_slice(file($ref->getFileName()),$ref->getStartLine()-1,$ref->getEndLine()-$ref->getStartLine()+1);
+              echo "Check $callback priority=$prio args=$n parameters=".$ref->getNumberOfParameters().PHP_EOL;
+              foreach ($lines as $i=>$line) {
+                  if (preg_match_all('/\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/',$line,$m)) {
+                      foreach ($m[1] as $fn) if (!in_array($fn,['if','foreach','isset','empty','array'],true))
+                          echo 'Check line '.($ref->getStartLine()+$i).' calls '.$fn.PHP_EOL;
+                  }
+              }
+          }
+          foreach (get_defined_functions()['user'] as $fn) {
+              $ref=new ReflectionFunction($fn);
+              $file=$ref->getFileName();
+              if (!$file || basename($file)!=='function.php' || strpos($file,'/plugins/wpbingo/')===false || $ref->getStartLine()>212 || $ref->getEndLine()<212) continue;
+              $line=file($file)[211]??'';
+              echo 'Check error context '.preg_replace('/[^a-z0-9_]/i','',$fn).PHP_EOL;
+              preg_match_all('/\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/',$line,$ms);
+              foreach ($ms[1] as $call) echo 'Check line 212 call '.$call.' global function present='.(int)function_exists($call).PHP_EOL;
+              echo 'Check object method='.(int)str_contains($line,'->').' static='.(int)str_contains($line,'::').PHP_EOL;
+          }
+          echo 'Check WPBingo review complete'.PHP_EOL;
+          SOURCE
+          php -l "$RUNNER_TEMP/check.php"
           command -v sshpass >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y sshpass)
           mkdir -p ~/.ssh
           for attempt in 1 2 3; do
@@ -36,29 +69,4 @@ jobs:
           test -f wp-config.php
           command -v wp
           test "$(wp option get home --skip-plugins --skip-themes </dev/null)" = "https://johe.in"
-          test "$(realpath ../../..)" = "$HOME"
-          target=wp-content/mu-plugins/johe-checkout-observe-v2.php
-          dir="$HOME/johe-private-backups"
-          log="$dir/checkout-observe-v2.log"
-          test -d "$dir"
-          test ! -L "$dir"
-          if test -f "$target"; then
-            test ! -L "$target"
-            printf "%s  %s\n" "4811c8d1a899efca4c11a63adf3e06a23e0beff4c91b1870485921a28d1778db" "$target" | sha256sum -c -
-            rm -- "$target"
-          fi
-          test ! -e "$target"
-          echo "Observer absent from live mu-plugins"
-          test -f "$log"
-          test ! -L "$log"
-          php -r "
-          \$entries=file(\$argv[1],FILE_IGNORE_NEW_LINES|FILE_SKIP_EMPTY_LINES);
-          echo \"Traced checkouts: \".count(\$entries).PHP_EOL;
-          foreach(array_slice(\$entries,-6) as \$line){
-            \$events=explode(\" | \",\$line);
-            echo \"Trace:\".PHP_EOL;
-            foreach(\$events as \$event){
-              if(preg_match(\"~^(?:wc_ajax_checkout|woocommerce_[a-z_]+|clean_post_cache|transition_post_status|save_post(?:_shop_order)?|wp_insert_post|wp_after_insert_post|(?:add|added|update|updated)_post_meta):(in|out)\\\\z~D\", \$event) ||
-                preg_match(\"~^(?:validation_errors=|end=|interrupted=|exception=|fatal=|wp_die_ajax_handler|wp_die_handler|wp_redirect|woocommerce_add_error|woocommerce_payment_successful_result)[a-zA-Z0-9 /.:_=-]{0,500}\\\\z~D\", \$event)) echo \"  \".\$event.PHP_EOL;
-            }
-          }" "$log"'
+          wp eval-file - --no-color 2>/dev/null' < "$RUNNER_TEMP/check.php" | grep '^Check '
