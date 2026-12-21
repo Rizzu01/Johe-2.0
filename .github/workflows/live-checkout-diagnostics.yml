@@ -38,14 +38,16 @@ jobs:
           for f in wp-content/advanced-cache.php wp-content/object-cache.php; do if test -f "$f"; then echo "$f present"; fi; done
           wp config get WP_CACHE --type=constant 2>/dev/null || true
           wp config get WP_DEBUG --type=constant 2>/dev/null || true
-          echo "Cache and snippet metadata:"
-          wp option list --search="wpo%cache%" --fields=option_name --skip-plugins --skip-themes
-          wp option list --search="wpo%minify%" --fields=option_name --skip-plugins --skip-themes
-          prefix=$(wp db prefix --skip-plugins --skip-themes)
-          wp db query "SELECT id,name,scope,active FROM ${prefix}snippets WHERE active=1" || true
-          echo "Plugin checkout hook files:"
-          grep -RlE "woocommerce_checkout_process|woocommerce_check_cart_items|woocommerce_after_checkout_validation|woocommerce_before_checkout_process" wp-content/plugins/woo-save-abandoned-carts wp-content/plugins/flexible-checkout-fields wp-content/plugins/woocommerce_easebuzz_plugin wp-content/plugins/webplanex-gst-invoice-india --include="*.php" | head -60 || true
-          echo "Cache drop-in ownership:"
-          grep -iE "WP-Optimize|LiteSpeed|WPO_CACHE" wp-content/advanced-cache.php | head -8 | cut -c1-160 || true
-          echo "Debug log error categories (no customer data):"
-          if test -f wp-content/debug.log; then grep -oE "PHP (Fatal error|Parse error|Warning|Notice)" wp-content/debug.log | sort | uniq -c || true; fi'
+          echo "Temporarily bypass WordPress page cache for checkout isolation"
+          umask 077
+          mkdir -p "$HOME/johe-private-backups"
+          backup="$HOME/johe-private-backups/wp-config-before-cache-test-$(date -u +%Y%m%d-%H%M%S).php"
+          cp -p wp-config.php "$backup"
+          chmod 600 "$backup"
+          if ! wp config set WP_CACHE false --raw --type=constant || ! php -l wp-config.php || ! grep -Eq "WP_CACHE.{0,12}false" wp-config.php; then
+            cp -p "$backup" wp-config.php
+            echo "::error::Cache change verification failed; restored config"
+            exit 1
+          fi
+          echo "WP_CACHE=false verified; backup retained outside web root"
+          echo "No plugins, payment settings, orders or theme changed"'
