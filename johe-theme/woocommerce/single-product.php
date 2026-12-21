@@ -43,7 +43,7 @@ while ( have_posts() ) :
 		woocommerce_template_single_add_to_cart();
 	} ?>
 	<div class="purchase-delivery"><p><?php johe_icon( 'truck' ); ?><?php echo esc_html( johe_setting( 'shipping', 'Free delivery across India' ) ); ?></p><p>Same-day delivery in Jaipur, where available.</p><form id="delivery-form"><label class="sr-only" for="delivery-pin">Delivery PIN code</label><input id="delivery-pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" placeholder="Enter delivery PIN code" required><button type="submit" class="text-link">Check delivery</button></form><p id="delivery-status" role="status" aria-live="polite"></p></div>
-	<?php if ( 'Rings' === johe_category_name( $product ) ) : ?><div class="detail-actions"><button type="button" data-open="size"><?php johe_icon( 'ruler' ); ?>Size Guide</button></div><?php endif; ?>
+	<?php if ( ! $product->is_type( array( 'simple', 'variable' ) ) && 'Rings' === johe_category_name( $product ) ) : ?><div class="detail-actions"><button type="button" data-open="size"><?php johe_icon( 'ruler' ); ?>Size Guide</button></div><?php endif; ?>
 	<div class="detail-accordions">
 	<details open><summary>Product details</summary><?php
 	$details = array();
