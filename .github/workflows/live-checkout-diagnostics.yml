@@ -15,7 +15,7 @@ jobs:
       SSH_USER: ${{ secrets.SSH_USER }}
       SSHPASS: ${{ secrets.SSH_PASSWORD }}
     steps:
-      - name: Check multiline WooCommerce incidents and order note categories read-only
+      - name: Identify checkout notice categories and compare persistence counts read-only
         run: |
           set -eu
           command -v sshpass >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y sshpass)
@@ -35,7 +35,7 @@ jobs:
           global $wpdb;
           $markers = static function($value) {
               $value = str_replace('\/','/',$value);
-              $pattern = '~(?:wp-content/)?(?:plugins|themes)/([a-z0-9_-]+)/[a-z0-9_./-]*?([a-z0-9_-]+\.php)(?::| on line |",\s*"line":\s*)?([0-9]*)|Shortcode #[A-Z0-9]+|Error saving order|Exception|Throwable|TypeError|ValueError|ArgumentCountError|Uncaught|Fatal error|Call to undefined (?:function|method)|Cannot access|not found|Duplicate entry|database error|Payment initiation failed|Order items could not be saved|failed to save|processing your order|lock error|exhausted|permission denied|cannot be empty|invalid argument|cannot be null|invalid order|uncaught error|must be of type|undefined array key|out of stock|_load_textdomain_just_in_time|woocommerce_register_additional_checkout_field|receipt_payeasebuzz|process_payment|save_post|wp_insert_post|woocommerce_checkout_create_order|wc_ajax_checkout|wc_log_order_step|save_items|handle_exception|update_post_meta|wp_die|payment.recovery~i';
+              $pattern = '~(?:wp-content/)?(?:plugins|themes)/([a-z0-9_-]+)/[a-z0-9_./-]*?([a-z0-9_-]+\.php)(?::| on line |",\s*"line":\s*)?([0-9]*)|Shortcode #[A-Z0-9]+|Error saving order|Exception|Throwable|TypeError|ValueError|ArgumentCountError|Uncaught|Fatal error|Call to undefined (?:function|method)|Cannot access|not found|Duplicate entry|database error|Payment initiation failed|Order items could not be saved|failed to save|processing your order|lock error|exhausted|permission denied|cannot be empty|invalid argument|cannot be null|invalid order|uncaught error|must be of type|undefined array key|out of stock|_load_textdomain_just_in_time|woocommerce_register_additional_checkout_field|receipt_payeasebuzz|process_payment|save_post|wp_insert_post|woocommerce_checkout_create_order|wc_ajax_checkout|wc_log_order_step|gateway|woocommerce|deprecated|checkout|missing|required|validation|cart|nonce|submitted|session|payment|recovery|ajax|customer|abandoned|order|fatal|caching|failed|warning|timeout|expired|empty|invalid|field|legacy|payment_method|database|error|facebook|pixel|header|response|request|blocked|shipping|plugin|theme|translation|stock|coupon|email|unexpected|redirect|address|billing|tracking|debug|scheduled|queue|retry|status|webhook|unsupported|wrong|incorrectly|critical|registered|method|action|wpbingo|HPOS|log file|locked|version|tax|disabled|rate limit|invalid|taxonomies|cache|permissions|conflict|save_items|handle_exception|update_post_meta|wp_die|payment.recovery~i';
               preg_match_all($pattern, $value, $matches, PREG_SET_ORDER);
               $found = [];
               foreach ($matches as $m) {
@@ -46,16 +46,18 @@ jobs:
           };
           $base = defined('WC_LOG_DIR') ? WC_LOG_DIR : WP_CONTENT_DIR.'/uploads/wc-logs/';
           $records = [];
-          $record = static function($chunk) use (&$records,$markers) {
+          $origin = 'db';
+          $record = static function($chunk) use (&$records,$markers,&$origin) {
               if ($chunk==='') return;
               $level = preg_match('/\b(debug|info|notice|warning|error|critical|alert|emergency)\b/i',substr($chunk,0,64),$m) ? strtolower($m[1]) : 'other';
-              $tag = $level.' '.$markers($chunk);
+              $tag = $origin.' '.$level.' '.$markers($chunk);
               $records[$tag]=($records[$tag]??0)+1;
           };
           $count=0;
           foreach (glob(rtrim($base,'/').'/*.log') ?: [] as $file) {
               if (!str_contains(basename($file),'2026-12-21')) continue;
               if (++$count>300) break;
+              $origin = preg_match('/^([a-z-]{2,40})-(?:[a-z0-9]{8}-)?2026-12-21-/',basename($file),$src) ? (in_array($src[1],['place-order-debug','woocommerce','fatal-errors','wc-logger','checkout','easebuzz','payment-recovery','wc-webhooks','webhooks-delivery','wc-admin','plugin-woocommerce','woocommerce-payments','facebook-for-woocommerce','wc-order','wc-orders','pixelyoursite','wc-ajax','wc-rest-api','woocommerce-gateway','wc-updater','action-scheduler','wc-tracker','wc-deprecation-notices','wc-legacy','wc-warnings','wc-session','wc-checkout','wc-deprecated-functions','woocommerce-deprecation-notices','wc-cart','wc-shipping','wc-logs','wc_get_order','wc-api','woocommerce-notices','woocommerce-logs','wordpress','woocommerce-debug','wc-debug','wc-fatal-errors'],true)?$src[1]:'other') : 'other';
               $stream = fopen($file,'r');
               if (!$stream) continue;
               if (filesize($file)>2097152) fseek($stream,-2097152,SEEK_END);
@@ -69,6 +71,7 @@ jobs:
               $record($chunk);
               fclose($stream);
           }
+          $origin = 'db';
           $table = $wpdb->prefix.'woocommerce_log';
           if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))===$table) {
               foreach ($wpdb->get_results("SELECT message, context FROM ".$table." WHERE timestamp >= '2026-12-21 07:07:00' AND timestamp < '2026-12-21 07:09:00' LIMIT 100") as $row) $record($row->message.' '.$row->context);
@@ -82,24 +85,10 @@ jobs:
               echo 'Incident notes '.count($notes).' '.$markers(implode(' ',$notes)).PHP_EOL;
               foreach (['postmeta'=>'post_id','woocommerce_order_items'=>'order_id'] as $tbl=>$field) echo 'Incident '.$tbl.' rows '.(int)$wpdb->get_var("SELECT COUNT(*) FROM ".$wpdb->prefix.$tbl." WHERE ".$field."=".$id).PHP_EOL;
           }
-          // Distinguish theme-dependent save callbacks from standard WordPress and plugin functions.
-          foreach (($GLOBALS['wp_filter']['save_post']->callbacks ?? []) as $priority=>$handlers) {
-              foreach ($handlers as $item) {
-                  $cb=$item['function'];
-                  if (!is_string($cb) || !in_array($cb,['bwp_page_save_meta','bwp_slider_save_meta'],true)) continue;
-                  $r=new ReflectionFunction($cb);
-                  $src=implode('',array_slice(file($r->getFileName()),$r->getStartLine()-1,$r->getEndLine()-$r->getStartLine()+1));
-                  $clean='';
-                  foreach (token_get_all('<?php '.$src) as $token) {
-                      if (is_array($token) && in_array($token[0],[T_DOC_COMMENT,T_COMMENT,T_CONSTANT_ENCAPSED_STRING],true)) continue;
-                      $clean.=is_array($token)?$token[1]:$token;
-                  }
-                  preg_match_all('/(?<![>:])\b([a-z_][a-z_0-9]*)\s*\(/i',$clean,$ms);
-                  foreach (array_unique($ms[1]) as $func) {
-                      if (!function_exists($func) && !in_array($func,['if','array','isset','empty','foreach','for','unset','switch','while','list','echo','return','function','elseif','catch'],true)) echo 'Hook '.$cb.' unresolved function '.$func.PHP_EOL;
-                  }
-              }
-          }
+          // Compare aggregate counts only. No order identifiers, dates or contact fields in output.
+          $q="SELECT COUNT(*) total, SUM(NOT EXISTS(SELECT 1 FROM ".$wpdb->postmeta." m WHERE m.post_id=p.ID)) empty_meta, SUM(NOT EXISTS(SELECT 1 FROM ".$wpdb->prefix."woocommerce_order_items i WHERE i.order_id=p.ID)) empty_items FROM ".$wpdb->posts." p WHERE p.post_type='shop_order' AND p.post_date_gmt >= '2026-12-21 00:00:00' AND p.post_date_gmt < '2026-12-22 00:00:00'";
+          $data=$wpdb->get_row($q);
+          if ($data) echo 'Incident repeated empty metadata and items indicators '.((int)$data->empty_meta>1?'yes':'no').' '.((int)$data->empty_items>1?'yes':'no').PHP_EOL;
           PHP
           php -l "$RUNNER_TEMP/inspect.php"
           sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'set -eu
