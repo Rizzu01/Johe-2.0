@@ -1,0 +1,55 @@
+name: JOHE live desktop navigation typography
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-nav-font.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Patch only production desktop navigation CSS
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/style.css
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'JOHE desktop navigation typography' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/style-$(date +%Y%m%d-%H%M%S).css"
+          tmp=$(mktemp "$(dirname "$f")/.style-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          cat "$f" > "$tmp"
+          cat >> "$tmp" <<'CSS'
+
+          /* JOHE desktop navigation typography */
+          @media (min-width: 1100px) {
+            .header .main-nav > a,
+            .header .main-nav > .mega > .mega-toggle,
+            .header .header-search,
+            .header .header-search > span {
+              font-size: 16px !important;
+            }
+          }
+          CSS
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production desktop navigation typography updated"
+          REMOTE
