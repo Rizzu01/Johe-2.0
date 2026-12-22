@@ -1,0 +1,46 @@
+name: JOHE JOHE live size audit
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-size-audit.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Read-only production catalog audit
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          command -v wp >/dev/null
+          wp eval '
+          $ids=wc_get_products(array("limit"=>-1,"return"=>"ids","type"=>"variable","status"=>"publish"));
+          $count=0;
+          foreach($ids as $id){
+            $p=wc_get_product($id);
+            $cats=wp_get_post_terms($id,"product_cat",array("fields"=>"names"));
+            if(is_wp_error($cats)) continue;
+            foreach($p->get_attributes() as $a){
+              if(!$a->get_variation() || !preg_match("/size/i",wc_attribute_label($a->get_name(),$p))) continue;
+              $count++;
+              echo wp_json_encode(array("id"=>$id,"name"=>$p->get_name(),"categories"=>$cats,"sizes"=>johe_options($a),"ring_or_bracelet"=> (bool) preg_match("/\\b(rings?|bracelets?)\\b/i",implode(" ",$cats)))).PHP_EOL;
+            }
+          }
+          echo "Variable products: ".count($ids)."; size attributes: ".$count.PHP_EOL;
+          '
+          REMOTE
