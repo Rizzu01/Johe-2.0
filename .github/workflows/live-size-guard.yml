@@ -1,0 +1,64 @@
+name: JOHE live size category guard
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-size-guard.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Patch only production product display
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/inc/product.php
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'johe_size_category_allowed' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/product-$(date +%Y%m%d-%H%M%S).php"
+          tmp=$(mktemp "$(dirname "$f")/.product-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          php /dev/stdin "$f" "$tmp" <<'PHP'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $needle='function johe_card( $item ) {';
+          $guard=<<<'CODE'
+          function johe_size_category_allowed( $item ) {
+              $terms = get_the_terms( $item->get_id(), 'product_cat' );
+              if ( ! is_array( $terms ) ) return false;
+              foreach ( $terms as $term ) {
+                  if ( preg_match( '/\b(rings?|bracelets?|kadas?|bangles?)\b/i', $term->name ) ) return true;
+              }
+              return false;
+          }
+
+          CODE;
+          $line="if ( ! in_array( \$group, array( 'colour', 'size' ), true ) ) { continue; }";
+          if(substr_count($s,$needle)!==1 || substr_count($s,$line)!==1) exit(2);
+          $s=str_replace($needle,$guard.$needle,$s);
+          $s=str_replace($line,$line."\n\t\tif ( 'size' === \$group && ! johe_size_category_allowed( \$item ) ) { continue; }",$s);
+          file_put_contents($argv[2],$s);
+          PHP
+          php -l "$tmp"
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production size category card guard applied; required purchase variations preserved"
+          REMOTE
