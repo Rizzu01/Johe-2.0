@@ -1,0 +1,66 @@
+name: JOHE live cart summary fix
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-cart-summary.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Patch only production cart summary
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/inc/cart.php
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'JOHE cart summary labels' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/cart-$(date +%Y%m%d-%H%M%S).php"
+          tmp=$(mktemp "$(dirname "$f")/.cart-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          php /dev/stdin "$f" "$tmp" <<'PHP'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $lines=explode("\n",$s);
+          $a=$b=0;
+          foreach($lines as &$line) {
+              if(strpos($line,'<span>Shipping</span>')!==false && strpos($line,'Calculated at checkout')!==false) {
+                  $line=<<<'LINE'
+              <div class="summary-row"><span>Shipping</span><span><?php echo $cart->get_shipping_total() > 0 ? wp_kses_post( $cart->get_cart_shipping_total() ) : 'Included'; ?></span></div>
+          LINE;
+                  $a++;
+              }
+              if(strpos($line,'<span>Taxes')!==false && strpos($line,'get_total_tax()')!==false) {
+                  $line=<<<'LINE'
+              <div class="summary-row"><span>Taxes</span><span><?php echo $cart->display_prices_including_tax() ? 'Included' : 'Calculated at checkout'; ?></span></div>
+          LINE;
+                  $b++;
+              }
+          }
+          unset($line);
+          if($a!==1 || $b!==1) exit(2);
+          file_put_contents($argv[2],implode("\n",$lines));
+          PHP
+          php -l "$tmp"
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production cart summary patched; backup retained"
+          REMOTE
