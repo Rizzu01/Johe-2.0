@@ -1,0 +1,64 @@
+name: JOHE live footer targeted fix
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-footer-fix.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Patch only production footer
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/footer.php
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'johe_footer_filter' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/footer-$(date +%Y%m%d-%H%M%S).php"
+          tmp=$(mktemp "$(dirname "$f")/.footer-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          php /dev/stdin "$f" "$tmp" <<'PHP'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $needle="wp_nav_menu( array( \x27theme_location\x27 => \x27information\x27,";
+          if(substr_count($s,$needle)!==1) exit(2);
+          $start=strpos($s,$needle);
+          $end=strpos($s," );",$start);
+          if($end===false) exit(3);
+          $end+=3;
+          $prefix=<<<'PATCH'
+          $johe_footer_filter = static function ($items, $args) {
+              if ("information" !== $args->theme_location) return $items;
+              return array_filter($items, static function ($item) {
+                  return !in_array(strtolower(trim(wp_strip_all_tags($item->title))), array("home","store"), true);
+              });
+          };
+          add_filter("wp_nav_menu_objects", $johe_footer_filter, 10, 2);
+          PATCH;
+          $suffix="\nremove_filter(\"wp_nav_menu_objects\", \$johe_footer_filter, 10);";
+          file_put_contents($argv[2],substr($s,0,$start).$prefix."\n".substr($s,$start,$end-$start).$suffix.substr($s,$end));
+          PHP
+          php -l "$tmp"
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production footer patched; backup retained"
+          REMOTE
