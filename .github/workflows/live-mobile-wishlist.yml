@@ -1,0 +1,60 @@
+name: JOHE live mobile wishlist icon
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-mobile-wishlist.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Patch mobile header wishlist CSS
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/style.css
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'JOHE mobile header wishlist' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/style-$(date +%Y%m%d-%H%M%S).css"
+          tmp=$(mktemp "$(dirname "$f")/.style-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          cat "$f" > "$tmp"
+          cat >> "$tmp" <<'CSS'
+
+          /* JOHE mobile header wishlist */
+          @media (max-width: 760px) {
+            .header .header-actions .mobile-search,
+            .header .header-actions .header-wishlist { display: grid !important; }
+            .header .header-actions { display: flex; flex-wrap: nowrap; gap: 0; }
+            .header .header-actions .icon-button {
+              width: clamp(27px, 8vw, 35px);
+              padding: 5px;
+              flex-shrink: 0;
+            }
+            .header .header-actions .mobile-search { order: 1; }
+            .header .header-actions .header-wishlist { order: 2; }
+            .header .header-actions [data-open="bag"] { order: 3; }
+          }
+          CSS
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production mobile wishlist icon enabled"
+          REMOTE
