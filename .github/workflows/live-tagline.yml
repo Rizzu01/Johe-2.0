@@ -1,0 +1,47 @@
+name: JOHE live tagline replacement
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-tagline.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Replace production theme tagline
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          root=wp-content/themes/johe-theme
+          test -d "$root"
+          backup="$HOME/johe-theme-backups/tagline-$(date +%Y%m%d-%H%M%S)"
+          mkdir -p "$backup"
+          find "$root" -type f -name '*.php' -print0 | while IFS= read -r -d '' f; do
+            if ! grep -qi 'the feeling is yours' "$f"; then continue; fi
+            test ! -L "$f"
+            cp --parents -p "$f" "$backup"
+            tmp=$(mktemp "$(dirname "$f")/.tagline.XXXXXX")
+            sed 's/the feeling is yours/Your style. Your silver./Ig' "$f" > "$tmp"
+            php -l "$tmp"
+            chmod --reference="$f" "$tmp"
+            mv "$tmp" "$f"
+            echo "Updated $f"
+          done
+          echo "Remaining theme PHP matches:"
+          grep -ril --include='*.php' 'the feeling is yours' "$root" || true
+          REMOTE
