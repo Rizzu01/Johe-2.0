@@ -10,7 +10,15 @@
 <div class="footer-links">
 <h2>Information</h2>
 <?php if ( has_nav_menu( 'information' ) ) {
+	$johe_footer_filter = static function ( $items, $args ) {
+		if ( 'information' !== $args->theme_location ) return $items;
+		return array_filter( $items, static function ( $item ) {
+			return ! in_array( strtolower( trim( wp_strip_all_tags( $item->title ) ) ), array( 'home', 'store' ), true );
+		} );
+	};
+	add_filter( 'wp_nav_menu_objects', $johe_footer_filter, 10, 2 );
 	wp_nav_menu( array( 'theme_location' => 'information', 'container' => false, 'depth' => 1, 'menu_class' => 'johe-links', 'fallback_cb' => false ) );
+	remove_filter( 'wp_nav_menu_objects', $johe_footer_filter, 10 );
 } else { ?>
 <a href="<?php echo esc_url( johe_link( 'privacy-policy' ) ); ?>">Privacy Policy</a>
 <a href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Refund Policy</a>
