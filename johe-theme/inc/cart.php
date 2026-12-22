@@ -77,13 +77,13 @@ function johe_bag() {
 		<span>− <?php echo wp_kses_post( wc_price( $cart->get_coupon_discount_amount( $code, ! $cart->display_prices_including_tax() ) ) ); ?></span></div>
 	<?php endforeach; ?>
 	<?php if ( $cart->needs_shipping() ) : ?>
-	<div class="summary-row"><span>Shipping</span><span><?php echo WC()->customer->has_calculated_shipping() && WC()->session->get( 'chosen_shipping_methods' ) ? wp_kses_post( $cart->get_cart_shipping_total() ) : 'Calculated at checkout'; ?></span></div>
+	<div class="summary-row"><span>Shipping</span><span><?php echo $cart->get_shipping_total() > 0 ? wp_kses_post( $cart->get_cart_shipping_total() ) : 'Included'; ?></span></div>
 	<?php endif; ?>
 	<?php foreach ( $cart->get_fees() as $fee ) : ?>
 		<div class="summary-row"><span><?php echo esc_html( $fee->name ); ?></span><span><?php wc_cart_totals_fee_html( $fee ); ?></span></div>
 	<?php endforeach; ?>
 	<?php if ( wc_tax_enabled() ) : ?>
-	<div class="summary-row"><span>Taxes<?php echo $cart->display_prices_including_tax() ? ' included' : ''; ?></span><span><?php echo wp_kses_post( wc_price( $cart->get_total_tax() ) ); ?></span></div>
+	<div class="summary-row"><span>Taxes</span><span><?php echo $cart->display_prices_including_tax() ? 'Included' : 'Calculated at checkout'; ?></span></div>
 	<?php endif; ?>
 	<div class="summary-row total"><span>Estimated total</span><span data-order-total><?php echo wp_kses_post( $cart->get_total() ); ?></span></div>
 	<details class="gift-options" <?php echo $gift['wrap'] || $gift['message'] ? 'open' : ''; ?>><summary>Make it a gift</summary>
