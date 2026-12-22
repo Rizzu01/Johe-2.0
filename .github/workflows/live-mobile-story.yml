@@ -1,0 +1,63 @@
+name: JOHE live mobile story card text
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-mobile-story.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Patch mobile story card CSS
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/style.css
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'JOHE mobile story text fit' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/style-$(date +%Y%m%d-%H%M%S).css"
+          tmp=$(mktemp "$(dirname "$f")/.style-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          cat "$f" > "$tmp"
+          cat >> "$tmp" <<'CSS'
+
+          /* JOHE mobile story text fit */
+          @media (max-width: 760px) {
+            .story-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+            .story-grid .story-card { min-width: 0; }
+            .story-grid .story-card > div {
+              left: 10px; right: 10px; bottom: 16px;
+              display: block; min-width: 0;
+            }
+            .story-grid .story-card > div > * { min-width: 0; max-width: 100%; }
+            .story-grid .story-card h3 {
+              font-size: clamp(15px, 4.65vw, 25px);
+              line-height: 1.12;
+              white-space: normal;
+              overflow-wrap: anywhere;
+            }
+            .story-grid .story-card .eyebrow { white-space: normal; }
+          }
+          CSS
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production mobile story text fit updated"
+          REMOTE
