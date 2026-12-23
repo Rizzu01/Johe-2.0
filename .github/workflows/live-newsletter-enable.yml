@@ -1,0 +1,81 @@
+name: JOHE live Newsletter enable
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-newsletter-enable.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Enable newsletter on production
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          command -v wp >/dev/null
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          wp eval '
+          if (!function_exists("wc_coupons_enabled") || !wc_coupons_enabled()) throw new Exception("WooCommerce coupons disabled");
+          $code="JOHEWELCOME5";
+          $id=wc_get_coupon_id_by_code($code);
+          if (!$id) {
+            $c=new WC_Coupon();
+            $c->set_code($code);
+            $c->set_discount_type("percent");
+            $c->set_amount(5);
+            $c->set_usage_limit_per_user(1);
+            $c->set_individual_use(true);
+            $c->save();
+          } else {
+            $c=new WC_Coupon($id);
+            if (!$c->is_type("percent") || (float)$c->get_amount()!==5.0 || (int)$c->get_usage_limit_per_user()!==1 || get_post_status($id)!=="publish") throw new Exception("Existing coupon conflict");
+          }
+          set_theme_mod("johe_coupon",$code);
+          echo "Coupon configured".PHP_EOL;
+          '
+          mkdir -p wp-content/mu-plugins "$HOME/johe-theme-backups"
+          f=wp-content/mu-plugins/johe-newsletter-local.php
+          if test -f "$f"; then cp -p "$f" "$HOME/johe-theme-backups/newsletter-$(date +%Y%m%d-%H%M%S).php"; fi
+          tmp=$(mktemp wp-content/mu-plugins/.newsletter.XXXXXX)
+          trap 'rm -f "$tmp"' EXIT
+          cat > "$tmp" <<'PHP'
+          <?php
+          defined('ABSPATH') || exit;
+          add_filter('johe_newsletter_subscribe', function($success,$email,$list){
+              $email=strtolower(sanitize_email($email));
+              if (!is_email($email)) return false;
+              $key='johe_subscriber_'.hash('sha256',$email);
+              if (get_option($key,false)!==false) return true;
+              return add_option($key,array('email'=>$email,'consent_at'=>gmdate('c'),'source'=>'newsletter_popup'),'','no');
+          },10,3);
+          add_action('admin_menu',function(){
+              add_management_page('JOHE Newsletter','JOHE Newsletter','manage_options','johe-newsletter-local',function(){
+                  if (!current_user_can('manage_options')) return;
+                  global $wpdb;
+                  $rows=$wpdb->get_results($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id DESC LIMIT 1000",$wpdb->esc_like('johe_subscriber_').'%'));
+                  echo '<div class="wrap"><h1>JOHE Newsletter subscribers</h1><p>Latest 1000 consented subscriptions.</p><table class="widefat striped"><thead><tr><th>Email</th><th>Consent time (UTC)</th></tr></thead><tbody>';
+                  foreach($rows as $row){$v=maybe_unserialize($row->option_value); if(is_array($v)) echo '<tr><td>'.esc_html($v['email']??'').'</td><td>'.esc_html($v['consent_at']??'').'</td></tr>';}
+                  echo '</tbody></table></div>';
+              });
+          });
+          PHP
+          php -l "$tmp"
+          chmod 644 "$tmp"
+          mv "$tmp" "$f"
+          wp eval 'if(!function_exists("johe_offer") || !johe_offer()) throw new Exception("Offer not available"); echo "Newsletter offer available".PHP_EOL;'
+          REMOTE
