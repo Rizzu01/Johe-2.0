@@ -1,0 +1,56 @@
+name: JOHE live floating WhatsApp
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-whatsapp.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Add production WhatsApp link
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          f=wp-content/themes/johe-theme/footer.php
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          if grep -q 'johe-floating-whatsapp' "$f"; then echo "Already patched"; exit 0; fi
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/footer-$(date +%Y%m%d-%H%M%S).php"
+          tmp=$(mktemp "$(dirname "$f")/.footer-fix.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          php /dev/stdin "$f" "$tmp" <<'PHP'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $needle='</body>';
+          $html=<<<'HTML'
+          <a class="johe-floating-whatsapp" href="https://wa.me/919251163122" target="_blank" rel="noopener noreferrer" aria-label="Chat with JOHE on WhatsApp" style="position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom, 0px));width:54px;height:54px;border-radius:50%;background:#25D366;color:white;display:grid;place-items:center;box-shadow:0 4px 16px #0003;z-index:90;transition:transform .2s">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.5-1.4A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.4-.2-3 .8.8-2.9-.3-.5A8 8 0 1 1 12 20zm4.4-5.8c-.2-.1-1.5-.8-1.8-.9-.2-.1-.4-.1-.6.2l-.8.9c-.1.2-.3.2-.5.1-1.5-.7-2.6-1.7-3.4-3.1-.2-.3 0-.4.1-.6l.6-.7c.1-.2.1-.4 0-.6l-.8-1.9c-.2-.5-.4-.5-.6-.5h-.5c-.3 0-.5.1-.7.3-.8.8-1 1.8-.6 3 .8 2.5 3.2 4.9 5.8 5.9 1.1.4 2.2.6 3.1.1.5-.3.9-1 .9-1.6 0-.2-.1-.3-.3-.4z"/></svg>
+          </a>
+          <style>.johe-floating-whatsapp:hover{transform:translateY(-3px)}.johe-floating-whatsapp:focus-visible{outline:2px solid #652b1e;outline-offset:3px}@media(max-width:760px){.johe-floating-whatsapp{right:14px!important;width:48px!important;height:48px!important;bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}}</style>
+          HTML;
+          if(substr_count($s,$needle)!==1) exit(2);
+          file_put_contents($argv[2],str_replace($needle,$html."\n".$needle,$s));
+          PHP
+          php -l "$tmp"
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Production WhatsApp link installed"
+          REMOTE
