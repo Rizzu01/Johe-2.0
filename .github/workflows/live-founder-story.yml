@@ -1,0 +1,205 @@
+name: JOHE live founder and story update
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-founder-story.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Publish approved founder story and remove duplicate footer link
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          home="$theme/front-page.php"
+          about="$theme/templates/about-us.php"
+          footer="$theme/footer.php"
+          for f in "$home" "$about" "$footer"; do test -f "$f" && test ! -L "$f"; test "$(realpath "$f")" = "$(pwd -P)/$f"; done
+          wp eval '$id=attachment_url_to_postid("https://johe.in/wp-content/uploads/2026/12/our-founder.jpg.jpeg"); if($id!==73411 || !wp_attachment_is_image($id)) WP_CLI::error("Founder attachment unavailable"); echo "Founder image verified.".PHP_EOL;'
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.founder-story.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/old-philosophy.txt" <<'OLDHOME'
+          <section class="editorial">
+          <img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-pendant.webp' ) ); ?>" alt="A delicate silver pendant in natural light" loading="lazy" width="900" height="1000">
+          <div class="editorial-copy">
+          <p class="eyebrow">The JOHE philosophy</p>
+          <h2>Quiet confidence.<br>In sterling silver.</h2>
+          <p>
+          <?php echo esc_html( johe_setting( 'philosophy', 'Born from an appreciation for the effortless beauty of silver. Pieces that feel personal, refined, and comfortable enough to become part of your everyday.' ) ); ?>
+          </p>
+          <a href="<?php echo esc_url( johe_link( 'about-us' ) ); ?>" class="text-link">A little about us <?php johe_icon( 'arrow' ); ?>
+          </a>
+          </div>
+          </section>
+          OLDHOME
+          cat > "$work/new-philosophy.txt" <<'NEWHOME'
+          <section class="editorial">
+          <?php echo wp_get_attachment_image( 73411, 'full', false, array( 'alt' => 'Muskan Modi, Founder of Johé', 'loading' => 'lazy' ) ); ?>
+          <div class="editorial-copy">
+          <p class="eyebrow">The JOHE philosophy</p>
+          <h2>What Johé began with.</h2>
+          <p>Growing up in Jaipur, Muskan Modi was surrounded by jewellery. The pieces she wanted to wear herself were harder to find. That search led her to create Johé.</p>
+          <a href="<?php echo esc_url( johe_link( 'about-us' ) ); ?>" class="text-link">A little about us <?php johe_icon( 'arrow' ); ?>
+          </a>
+          </div>
+          </section>
+          NEWHOME
+          cat > "$work/old-about.php" <<'OLDABOUT'
+          <?php
+          /**
+           * Template Name: JOHÉ About Us
+           * Template Post Type: page
+           */
+          defined( 'ABSPATH' ) || exit;
+          get_header();
+          while ( have_posts() ) :
+          	the_post();
+          	if ( post_password_required() ) {
+          		echo get_the_password_form();
+          		continue;
+          	}
+          	johe_page_heading( 'About Us', 'A feeling, in silver.', 'Quiet confidence. Personal by nature.', 'Our Story' );
+          	?>
+          	<section class="bound johe-about">
+          		<div class="about-split">
+          			<img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-pendant.webp' ) ); ?>" alt="A silver pendant in a pool of natural light" fetchpriority="high">
+          			<div>
+          				<p class="eyebrow">The JOHE philosophy</p>
+          				<h2>Quiet confidence,<br>engineered in silver.</h2>
+          				<p>We are drawn to silver for its effortless beauty. JOHE is a design concept inspired by the belief that luxury can feel personal, refined, and comfortable enough to wear every day.</p>
+          				<p>The original brand’s story is rooted in Jaipur’s jewellery and design traditions. This storefront carries that appreciation for 925 sterling silver into a calmer, more considered shopping experience.</p>
+          				<a href="<?php echo esc_url( johe_link( 'shop' ) ); ?>" class="text-link">Find your everyday signature <?php johe_icon( 'arrow' ); ?></a>
+          			</div>
+          		</div>
+          		<div class="content-narrow prose">
+          			<p class="lead">More than jewellery. A way to feel like yourself.</p>
+          			<p>Our pieces are here for the smallest details and the moments that matter. Explore the shapes, textures and finishes that feel personal to you.</p>
+          			<h2>Designed around your everyday.</h2>
+          			<p>From a quiet ring to a statement bracelet, your jewellery should sit comfortably within your own rhythm. Keep it simple, make it expressive, or find your own balance.</p>
+          		</div>
+          	</section>
+          <?php endwhile; get_footer(); ?>
+          OLDABOUT
+          cat > "$work/about-us.php" <<'NEWABOUT'
+          <?php
+          /**
+           * Template Name: JOHÉ About Us
+           * Template Post Type: page
+           */
+          defined( 'ABSPATH' ) || exit;
+          get_header();
+          while ( have_posts() ) :
+          	the_post();
+          	if ( post_password_required() ) {
+          		echo get_the_password_form();
+          		continue;
+          	}
+          	johe_page_heading( 'About Us', 'Our Story', '', 'About Us' );
+          	?>
+          	<section class="bound johe-about">
+          		<div class="about-split">
+          			<img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-pendant.webp' ) ); ?>" alt="A silver pendant in a pool of natural light" fetchpriority="high">
+          			<div class="prose">
+          				<p>Johé began with a simple thought — jewellery should reflect who you are, not who you are expected to be.</p>
+          				<p>In a world where jewellery is often defined by traditional aesthetics, gender and occasions, we wanted to offer a different perspective. One that celebrates contemporary design, the understated beauty of silver and the freedom to express yourself.</p>
+          				<p>We also recognised that while women had an abundance of jewellery choices, distinctive and contemporary styles for men remained limited. Jewellery has historically been an expression of identity for both men and women, and we believe it should continue to be.</p>
+          				<p>Crafted in 925 sterling silver, Johé brings together styles for both women and men — from understated everyday pieces to bold statements of individuality.</p>
+          				<p>Because jewellery is not about fitting into a particular style. It is about finding the one that feels like you.</p>
+          			</div>
+          		</div>
+          		<div class="content-narrow prose">
+          			<h2>Behind the Name</h2>
+          			<p><em>Rooted in Jaipur. Reimagined for today.</em></p>
+          			<p>The name Johé brings together two influences. <em>Jo</em>, derived from <em>Johari</em>, pays homage to Jaipur's rich association with jewellery, while the accented <em>Hé</em> introduces a modern and distinctive touch.</p>
+          			<p>While Jaipur is celebrated for its traditional jewellery and heritage craftsmanship, Johé represents a contemporary perspective emerging from the very same city.</p>
+          			<p>Our name reflects where we come from, while embracing the possibilities of what jewellery can be today.</p>
+          			<h2>Meet the Founder</h2>
+          			<p><em>Muskan Modi — Founder of Johé</em></p>
+          			<p>Creativity has always been an integral part of Muskan's life. Having pursued music since her school years and spent several years studying it in Mumbai, her journey in the arts has shaped her understanding of individuality, expression and confidence.</p>
+          			<p>Coming from Jaipur, a city synonymous with jewellery, her interest in the industry grew through her own experiences as a consumer. She often found herself searching for contemporary silver jewellery that offered both quality and character, particularly pieces that celebrated the natural silver-toned aesthetic.</p>
+          			<p>What began as a personal observation gradually evolved into the vision behind Johé.</p>
+          			<p>Having spent years in the artistic field, Muskan understands the confidence that comes from expressing yourself authentically. She believes that what we wear should inspire that same feeling — the confidence to embrace our individuality, make our own choices and feel comfortable being ourselves.</p>
+          			<p>For her, jewellery, much like music, is a form of expression. It is not merely an accessory, but a reflection of personality, emotion and identity.</p>
+          			<p>Through Johé, she aspires to create a space where everyone can discover jewellery that resonates with who they are.</p>
+          			<p><em>The feeling I want — Johé.</em></p>
+          		</div>
+          	</section>
+          <?php endwhile; get_footer(); ?>
+          NEWABOUT
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $dir=$argv[1]; $home=file_get_contents($argv[2]); $about=file_get_contents($argv[3]); $footer=file_get_contents($argv[4]);
+          $old=rtrim(file_get_contents($dir.'/old-philosophy.txt'),"\r\n");
+          $new=rtrim(file_get_contents($dir.'/new-philosophy.txt'),"\r\n");
+          if(substr_count($home,$old)===1) $home=str_replace($old,$new,$home);
+          elseif(substr_count($home,$new)!==1) throw new RuntimeException('Current philosophy section changed; stopped safely');
+          $aboutOld=rtrim(file_get_contents($dir.'/old-about.php'),"\r\n");
+          $aboutNew=rtrim(file_get_contents($dir.'/about-us.php'),"\r\n");
+          if(!in_array(rtrim($about,"\r\n"),array($aboutOld,$aboutNew),true)) throw new RuntimeException('Current About Us changed; stopped safely');
+          $duplicate=<<<'LINK'
+          <a href="<?php echo esc_url( johe_link( 'about-us' ) ); ?>">Our Story</a>
+          LINK;
+          if(substr_count($footer,$duplicate)>1) throw new RuntimeException('Duplicate footer link not unique');
+          $footer=str_replace($duplicate."\n",'',$footer);
+          if(strpos($footer,$duplicate)!==false) throw new RuntimeException('Footer Our Story link still present');
+          foreach(array('front-page.php'=>$home,'footer.php'=>$footer) as $name=>$value){if(file_put_contents($dir.'/'.$name,$value)!==strlen($value))throw new RuntimeException('Incomplete write');}
+          echo "Prepared homepage philosophy, approved About Us copy, and targeted footer link removal.".PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$work" "$home" "$about" "$footer"
+          for f in front-page.php about-us.php footer.php; do php -l "$work/$f"; done
+          backup=$(mktemp -d "$HOME/johe-theme-backups/founder-story.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$home" "$backup/front-page.php"
+          cp -p "$about" "$backup/about-us.php"
+          cp -p "$footer" "$backup/footer.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+               cp -p "$backup/front-page.php" "$home"
+               cp -p "$backup/about-us.php" "$about"
+               cp -p "$backup/footer.php" "$footer"
+               echo "Original theme files restored."
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$home" "$work/front-page.php"
+          chmod --reference="$about" "$work/about-us.php"
+          chmod --reference="$footer" "$work/footer.php"
+          mv "$work/front-page.php" "$home"
+          mv "$work/about-us.php" "$about"
+          mv "$work/footer.php" "$footer"
+          for f in "$home" "$about" "$footer"; do php -l "$f"; done
+          grep -Fq 'What Johé began with.' "$home"
+          grep -Fq 'Meet the Founder' "$about"
+          grep -Fq 'johe-instagram-section' "$home"
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/?johe_story_check=$(date +%s)" -o "$work/home.html" && curl -fsSL --max-time 25 "https://johe.in/about-us/?johe_story_check=$(date +%s)" -o "$work/about.html"; then
+            php -r '$h=file_get_contents($argv[1]);$a=file_get_contents($argv[2]);echo "Homepage founder text: ".(strpos($h,"What Johé began with.")!==false?"confirmed":"not confirmed").PHP_EOL;echo "Homepage founder image: ".(strpos($h,"our-founder.jpg.jpeg")!==false?"confirmed":"not confirmed").PHP_EOL;echo "About Us content: ".(strpos($a,"Behind the Name")!==false && strpos($a,"Meet the Founder")!==false?"confirmed":"not confirmed").PHP_EOL;preg_match("~<footer\\b[^>]*>.*?</footer>~s",$h,$m);echo "Footer Our Story removed: ".(!empty($m[0]) && strpos($m[0],">Our Story<")===false?"confirmed":"not confirmed").PHP_EOL;' "$work/home.html" "$work/about.html"
+          fi
+          echo "Live JOHÉ founder story deployed."
+          REMOTE
