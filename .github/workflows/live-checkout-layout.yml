@@ -1,0 +1,216 @@
+name: JOHE live checkout layout
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-checkout-layout.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Apply checkout-only CSS
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          f=wp-content/themes/johe-theme/assets/pages.css
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          marker='JOHE checkout — compact, readable layout (2026-12-25).'
+          if grep -Fq "$marker" "$f"; then
+            echo "Checkout layout already deployed"
+            exit 0
+          fi
+          tmp=$(mktemp "$(dirname "$f")/.pages-layout.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          cat "$f" > "$tmp"
+          printf '\n\n' >> "$tmp"
+          cat >> "$tmp" <<'CSS'
+          /* JOHE checkout — compact, readable layout (2026-12-25). */
+          body.woocommerce-checkout:not(.woocommerce-order-received):not(.woocommerce-order-pay) #main .page-title {
+            padding-block: 12px 26px;
+          }
+          body.woocommerce-checkout:not(.woocommerce-order-received):not(.woocommerce-order-pay) #main .page-title h1 {
+            font-size: clamp(32px, 3.4vw, 46px);
+            line-height: 1.12;
+          }
+          body.woocommerce-checkout:not(.woocommerce-order-received):not(.woocommerce-order-pay) #main .page-title .eyebrow {
+            margin-bottom: 8px;
+          }
+          body.woocommerce-checkout:not(.woocommerce-order-received):not(.woocommerce-order-pay) #main .page-title p:not(.eyebrow) {
+            margin-top: 8px;
+          }
+          #main .johe-checkout { padding-bottom: 48px; }
+          #main .johe-checkout form.checkout {
+            column-gap: clamp(24px, 3.6vw, 48px);
+            grid-template-columns: minmax(0, 1.2fr) minmax(0, .95fr);
+          }
+          #main .johe-checkout #customer_details,
+          #main .johe-checkout #order_review { min-width: 0; }
+          #main .johe-checkout #customer_details :is(.col-1,.col-2) {
+            margin-bottom: 18px;
+          }
+          #main .johe-checkout form.checkout #customer_details h3,
+          #main .johe-checkout form.checkout #order_review_heading {
+            font: 400 clamp(20px, 1.8vw, 24px)/1.3 var(--serif, Georgia, serif);
+            margin: 0 0 14px;
+          }
+          #main .johe-checkout form.checkout #customer_details :is(.woocommerce-additional-fields,.custom_checkout_field) h3,
+          #main .johe-checkout form.checkout #customer_details #ship-to-different-address {
+            font: 500 16px/1.5 var(--sans, Arial, sans-serif);
+            letter-spacing: 0;
+            margin: 0 0 10px;
+          }
+          #main .johe-checkout form.checkout #ship-to-different-address {
+            margin: 0;
+            padding: 0;
+          }
+          #main .johe-checkout form.checkout #ship-to-different-address label {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            font: 400 14px/1.5 var(--sans, Arial, sans-serif);
+            letter-spacing: 0;
+            margin: 0;
+            cursor: pointer;
+          }
+          #main .johe-checkout form.checkout #ship-to-different-address input[type="checkbox"] {
+            width: 17px;
+            height: 17px;
+            min-height: 0;
+            margin: 2px 0 0;
+            flex: 0 0 17px;
+            accent-color: var(--brand);
+          }
+          #main .johe-checkout form.checkout #ship-to-different-address span {
+            font: inherit;
+            min-width: 0;
+          }
+          #main .johe-checkout .woocommerce-shipping-fields {
+            padding-top: 14px;
+            margin-top: 4px;
+            border-top: 1px solid var(--line);
+          }
+          #main .johe-checkout .woocommerce-shipping-fields .shipping_address {
+            margin-top: 16px;
+          }
+          #main .johe-checkout :is(.woocommerce-additional-fields,.custom_checkout_field,#custom_checkout_field) {
+            border-top: 1px solid var(--line);
+            padding-top: 15px;
+            margin-top: 16px;
+          }
+          #main .johe-checkout form.checkout :is(.custom_checkout_field,#custom_checkout_field) h3 {
+            font: 500 16px/1.5 var(--sans, Arial, sans-serif);
+            margin: 0 0 10px;
+          }
+          #main .johe-checkout .form-row {
+            margin: 0 0 12px;
+            min-width: 0;
+          }
+          #main .johe-checkout .form-row label {
+            font: 500 12px/1.4 var(--sans, Arial, sans-serif);
+            margin-bottom: 5px;
+          }
+          #main .johe-checkout .form-row :is(input.input-text,textarea,select) {
+            min-height: 44px;
+            padding: 10px 12px;
+            box-sizing: border-box;
+          }
+          #main .johe-checkout .form-row textarea {
+            min-height: 74px;
+            height: auto;
+            resize: vertical;
+          }
+          #main .johe-checkout .select2-container { max-width: 100%; }
+          #main .johe-checkout .select2-container .select2-selection--single { min-height: 44px; }
+          #main .johe-checkout .select2-selection__rendered { line-height: 42px; }
+          #main .johe-checkout .select2-selection__arrow { height: 42px; }
+          #main .johe-checkout .woocommerce-form-coupon-toggle .woocommerce-info {
+            padding: 12px 16px;
+            margin: 0 0 22px;
+            border-top: 1px solid var(--brand);
+            font: 400 13px/1.5 var(--sans, Arial, sans-serif);
+          }
+          #main .johe-checkout .woocommerce-form-coupon-toggle .woocommerce-info::before { content: none; }
+          #main .johe-checkout form.checkout #order_review_heading {
+            margin: 0;
+            padding: 20px 24px 2px;
+          }
+          #main .johe-checkout form.checkout #order_review { padding: 12px 24px 24px; }
+          #main .johe-checkout table.shop_table {
+            font-size: 13px;
+            line-height: 1.45;
+            margin-bottom: 14px;
+          }
+          #main .johe-checkout table.shop_table :is(th,td) { padding-block: 10px; }
+          #main .johe-checkout table.shop_table :is(th,td):last-child { text-align: right; }
+          #main .johe-checkout table.shop_table #shipping_method {
+            margin: 0;
+          }
+          #main .johe-checkout #payment ul.payment_methods { padding-bottom: 12px; }
+          #main .johe-checkout #payment .payment_box { margin-block: 10px; padding: 12px; }
+          #main .johe-checkout #payment .place-order { padding-top: 12px; }
+          #main .johe-checkout #payment .woocommerce-privacy-policy-text {
+            font: 400 12px/1.6 var(--sans, Arial, sans-serif);
+            margin-bottom: 12px;
+          }
+          @media (min-width: 540px) {
+            #main .johe-checkout :is(.woocommerce-billing-fields__field-wrapper,.woocommerce-shipping-fields__field-wrapper) {
+              display: grid;
+              grid-template-columns: repeat(2,minmax(0,1fr));
+              column-gap: 14px;
+            }
+            #main .johe-checkout :is(.woocommerce-billing-fields__field-wrapper,.woocommerce-shipping-fields__field-wrapper) > .form-row {
+              grid-column: 1 / -1;
+              float: none;
+              width: 100%;
+              min-width: 0;
+            }
+            #main .johe-checkout :is(#billing_first_name_field,#billing_last_name_field,#billing_city_field,#billing_state_field,#billing_phone_field,#billing_email_field,#shipping_first_name_field,#shipping_last_name_field,#shipping_city_field,#shipping_state_field) {
+              grid-column: auto !important;
+            }
+            #main .johe-checkout :is(.woocommerce-billing-fields__field-wrapper,.woocommerce-shipping-fields__field-wrapper) > .clear { display: none; }
+            #main .johe-checkout :is(.woocommerce-billing-fields__field-wrapper,.woocommerce-shipping-fields__field-wrapper)::before,
+            #main .johe-checkout :is(.woocommerce-billing-fields__field-wrapper,.woocommerce-shipping-fields__field-wrapper)::after { content: none; }
+          }
+          @media (max-width: 900px) {
+            #main .johe-checkout form.checkout { grid-template-columns: minmax(0,1fr); gap: 0; }
+            #main .johe-checkout :is(#customer_details,#order_review_heading,#order_review) { grid-column: 1; grid-row: auto; }
+            #main .johe-checkout form.checkout #order_review_heading { padding: 18px 18px 2px; }
+            #main .johe-checkout form.checkout #order_review { padding: 12px 18px 20px; }
+            #main .johe-checkout .form-row :is(input.input-text,textarea,select) { font-size: 16px; }
+          }
+          @media (max-width: 539px) {
+            #main .johe-checkout #customer_details .form-row {
+              float: none;
+              width: 100%;
+            }
+            #main .johe-checkout form.checkout #ship-to-different-address label { font-size: 14px; }
+            #main .johe-checkout form.checkout #order_review_heading { padding-inline: 15px; }
+            #main .johe-checkout form.checkout #order_review { padding-inline: 15px; }
+            #main .johe-checkout table.shop_table { font-size: 12px; }
+          }
+          CSS
+          mkdir -p "$HOME/johe-theme-backups"
+          cp -p "$f" "$HOME/johe-theme-backups/pages-checkout-layout-$(date +%Y%m%d-%H%M%S).css"
+          chmod --reference="$f" "$tmp"
+          mv "$tmp" "$f"
+          echo "Checkout-only CSS deployed to live JOHE theme"
+          REMOTE
