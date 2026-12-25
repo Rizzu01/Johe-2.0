@@ -1,0 +1,41 @@
+name: JOHE live footer and size guide inspection
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-footer-size-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Inspect footer links and product size-guide markup
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          echo "FOOTER_LINKS_BEGIN"
+          sed -n '1,/<div class="bound footer-bottom">/p' "$theme/footer.php"
+          echo "FOOTER_LINKS_END"
+          echo "SIZE_GUIDE_REFERENCES"
+          grep -RInE --include='*.php' 'Size Guide|Size guide|data-open=["\x27]size|johe_is_ring|rings-men|rings-women' "$theme" | cut -c1-320 | head -100 || true
+          echo "SIZE_GUIDE_PRODUCT_CONTEXT"
+          grep -nEi -C 8 'size guide|data-open="size"|johe_is_ring|rings-men|rings-women' "$theme/inc/product.php" "$theme/woocommerce/single-product.php" | cut -c1-350 || true
+          wp eval 'foreach(array("rings-men","rings-women") as $slug){$t=get_term_by("slug",$slug,"product_cat"); echo $slug.": ".($t?"verified":"missing").PHP_EOL;}'
+          REMOTE
