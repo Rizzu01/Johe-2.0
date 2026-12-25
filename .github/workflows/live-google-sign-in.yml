@@ -1,0 +1,158 @@
+name: JOHE live Google sign-in
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-google-sign-in.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Integrate configured Google provider into JOHÉ account pages
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          plugin=wp-content/plugins/johe-customer-auth
+          a="$plugin/johe-customer-auth.php"
+          t="$plugin/form-account.php"
+          wp plugin is-active woocommerce
+          wp plugin is-active johe-customer-auth
+          wp plugin is-active nextend-facebook-connect
+          test -f "$a" && test -f "$t"
+          test ! -L "$a" && test ! -L "$t"
+          test "$(realpath "$a")" = "$(pwd -P)/$a"
+          test "$(realpath "$t")" = "$(pwd -P)/$t"
+          wp eval 'if (!shortcode_exists("nextend_social_login") || !class_exists("NextendSocialLogin")) WP_CLI::error("Nextend shortcode unavailable"); $found=false; foreach (NextendSocialLogin::$enabledProviders as $id=>$p) { if ($id==="google" || (is_object($p) && is_callable(array($p,"getId")) && $p->getId()==="google") || (is_object($p) && get_class($p)==="NextendSocialProviderGoogle")) $found=true; } if (!$found) WP_CLI::error("Google provider is not enabled in Nextend"); if (!get_role("customer")) WP_CLI::error("Customer role missing"); echo "Nextend Google provider enabled; customer role exists.".PHP_EOL;'
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.google-signin.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/append.txt" <<'HOOKS'
+          
+          // JOHE_GOOGLE_SIGNIN_V1 — Nextend handles OAuth state, tokens, linking and authentication.
+          function johe_google_is_provider($provider) {
+              return is_object($provider) && ((is_callable(array($provider,'getId')) && $provider->getId()==='google') || get_class($provider)==='NextendSocialProviderGoogle');
+          }
+          function johe_google_retail_user($id) {
+              $u=get_userdata($id);
+              return $u instanceof WP_User && (bool)array_intersect(array('customer','subscriber'),(array)$u->roles) &&
+                  !user_can($u,'manage_options') && !user_can($u,'manage_woocommerce') && !user_can($u,'edit_posts');
+          }
+          add_filter('nsl_is_register_allowed',function($allowed,$provider){
+              if (!johe_google_is_provider($provider)) return $allowed;
+              // The storefront uses WooCommerce registrations rather than WordPress open registration.
+              return 'yes'===get_option('woocommerce_enable_myaccount_registration');
+          },5,2);
+          add_filter('nsl_register_roles',function($roles,$provider){
+              return johe_google_is_provider($provider)?array('customer'):$roles;
+          },99,2);
+          add_action('nsl_google_register_new_user',function($id){
+              // Only newly-created Google accounts, never existing accounts.
+              $u=get_userdata($id);
+              if ($u && array('subscriber')===array_values((array)$u->roles)) $u->set_role('customer');
+          },5,1);
+          add_filter('nsl_google_is_login_allowed',function($allowed,$provider,$id){
+              // No passwordless access to staff or privileged accounts via the retail provider.
+              return $allowed && johe_google_retail_user($id);
+          },99,3);
+          add_filter('nsl_google_auto_link_allowed',function($allowed,$provider,$id){
+              if (!$allowed || !johe_google_retail_user($id)) return false;
+              // Google is authoritative for Gmail addresses. Other existing email accounts
+              // can link from an authenticated dashboard rather than auto-matching by email.
+              $u=get_userdata($id);
+              $domain=strtolower(substr(strrchr($u->user_email,'@')?:'',1));
+              return in_array($domain,array('gmail.com','googlemail.com'),true);
+          },99,3);
+          add_filter('google_login_redirect_url',function($url){return home_url('/');},99);
+          add_filter('google_register_redirect_url',function($url){return home_url('/');},99);
+          // Existing customers can securely connect Google after signing in with email + OTP.
+          add_action('woocommerce_account_dashboard',function(){
+              if (!johe_google_retail_user(get_current_user_id()) || !shortcode_exists('nextend_social_login')) return;
+              $buttons=do_shortcode('[nextend_social_login provider="google" login="0" link="1" unlink="0"]');
+              if (trim(wp_strip_all_tags($buttons))==='') return;
+              echo '<div class="johe-google-connect"><h3>Connected account</h3>'.$buttons.'</div>';
+          },25);
+          add_action('wp_enqueue_scripts',function(){
+              if (!function_exists('is_account_page') || !is_account_page()) return;
+              $css='.johe-google-option{display:flex;flex-direction:column;gap:13px;width:100%}.johe-google-divider{display:flex;align-items:center;gap:14px;color:var(--muted,#746a65);font-size:12px}.johe-google-divider::before,.johe-google-divider::after{content:"";flex:1;border-top:1px solid var(--line,#e5ded8)}.johe-google-option .nsl-container,.johe-google-option .nsl-container-buttons{width:100%;max-width:none!important}.johe-google-option .nsl-container-buttons{display:flex!important;flex-direction:column;align-items:stretch;padding:0!important}.johe-google-option .nsl-container-buttons a{width:100%;margin:0!important}.johe-google-option .nsl-button{width:100%;max-width:none!important;min-height:46px;box-sizing:border-box}.johe-google-option .nsl-button-label-container{flex:1;text-align:center}.johe-google-connect{margin-top:24px;padding-top:18px;border-top:1px solid var(--line,#e5ded8)}';
+              wp_register_style('johe-google-signin',false);
+              wp_enqueue_style('johe-google-signin');
+              wp_add_inline_style('johe-google-signin',$css);
+          },110);
+          
+          HOOKS
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $source=file_get_contents($argv[1]);
+          if ($source===false) throw new RuntimeException('Account template unavailable');
+          $anchor=<<<'ANCHOR'
+                      <button class="button full" type="submit" data-auth-continue>Continue</button>
+          ANCHOR;
+          $addition=<<<'ADD'
+                      <?php
+                      if (shortcode_exists('nextend_social_login')) {
+                          $google=do_shortcode('[nextend_social_login provider="google" login="1" link="0" unlink="0" redirect="'.esc_url(home_url('/')).'"]');
+                          if (trim(wp_strip_all_tags($google))!=='') {
+                              echo '<div class="johe-google-option"><div class="johe-google-divider">OR</div>'.$google.'</div>';
+                          }
+                      }
+                      ?>
+          ADD;
+          if (strpos($source,'class="johe-google-option"')===false) {
+              if (substr_count($source,$anchor)!==1) throw new RuntimeException('Expected Continue button not found uniquely');
+              $source=str_replace($anchor,$anchor."\n".$addition,$source);
+          }
+          if (file_put_contents($argv[2],$source)!==strlen($source)) throw new RuntimeException('Template write incomplete');
+          
+          PATCH
+          php -l "$work/patch.php"
+          php "$work/patch.php" "$t" "$work/form-account.php"
+          cp "$a" "$work/johe-customer-auth.php"
+          if ! grep -Fq 'JOHE_GOOGLE_SIGNIN_V1' "$a"; then
+            cat "$work/append.txt" >> "$work/johe-customer-auth.php"
+          fi
+          php -l "$work/form-account.php"
+          php -l "$work/johe-customer-auth.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/google-signin.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$a" "$backup/johe-customer-auth.php"
+          cp -p "$t" "$backup/form-account.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+              set +e
+              cp -p "$backup/johe-customer-auth.php" "$a"
+              cp -p "$backup/form-account.php" "$t"
+              echo "Google sign-in deployment failed; original account files restored."
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$a" "$work/johe-customer-auth.php"
+          chmod --reference="$t" "$work/form-account.php"
+          mv "$work/johe-customer-auth.php" "$a"
+          mv "$work/form-account.php" "$t"
+          wp eval 'if (!function_exists("johe_google_retail_user") || !has_filter("nsl_google_is_login_allowed") || !has_action("wp_ajax_nopriv_johe_auth_v2")) WP_CLI::error("Required Google or OTP hooks unavailable"); echo "Google and existing email OTP authentication hooks loaded.".PHP_EOL;'
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge requires manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge requires manual action."; fi
+          echo "Live JOHÉ Google sign-in integration deployed."
+          REMOTE
