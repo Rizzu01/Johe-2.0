@@ -115,8 +115,50 @@
         <label>
 <input name="consent" type="checkbox" value="1" required> I agree to receive JOHÉ marketing emails. <a href="<?php echo esc_url( johe_link( 'privacy-policy' ) ); ?>">Privacy Policy</a>
 </label>
-<button class="button" type="submit">Subscribe Newsletter</button>
+<button class="button" type="submit" disabled>Subscribe Newsletter</button>
       </form>
+<style>
+#newsletter-form button[type="submit"]:disabled { opacity: .5; cursor: not-allowed; }
+</style>
+<script id="johe-newsletter-consent-gate">
+(function () {
+  const form = document.getElementById('newsletter-form');
+  if (!form) return;
+  const consent = form.querySelector('input[name="consent"]');
+  const button = form.querySelector('button[type="submit"]');
+  if (!consent || !button) return;
+  let pending = false;
+  function sync() {
+    if (!pending) button.disabled = !consent.checked;
+  }
+  consent.addEventListener('change', sync);
+  form.addEventListener('reset', () => queueMicrotask(sync));
+  window.addEventListener('pageshow', sync);
+  form.addEventListener('submit', function (event) {
+    if (!consent.checked) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      sync();
+      return;
+    }
+    if (button.disabled) return;
+    pending = true;
+    queueMicrotask(() => {
+      if (!button.disabled) {
+        pending = false;
+        sync();
+      }
+    });
+  }, true);
+  new MutationObserver(() => {
+    if (!button.disabled) {
+      pending = false;
+      sync();
+    }
+  }).observe(button, { attributes: true, attributeFilter: ['disabled'] });
+  sync();
+})();
+</script>
       <p class="newsletter-note" id="newsletter-note" role="status">
 </p>
       <div id="newsletter-reward" hidden>
