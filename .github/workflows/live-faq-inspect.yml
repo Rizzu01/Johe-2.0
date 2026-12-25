@@ -1,0 +1,41 @@
+name: JOHE live FAQ template inspection
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-faq-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Identify current FAQ rendering source
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          test -d "$theme"
+          wp eval '$p=get_page_by_path("faq"); if (!$p || $p->post_type!=="page") WP_CLI::error("FAQ page not found"); echo "FAQ ID: ".$p->ID.PHP_EOL."Template: ".get_page_template_slug($p->ID).PHP_EOL."Content characters: ".strlen($p->post_content).PHP_EOL; echo "Content sample: ".substr($p->post_content,0,1500).PHP_EOL;'
+          echo "FAQ theme files:"
+          find "$theme" -type f -name '*.php' -print | grep -Ei 'faq|page|content' | head -35 || true
+          echo "FAQ references in PHP:"
+          grep -RInE --include='*.php' 'Frequently Asked Questions|Frequently asked questions|faq-group|faq-item|faq-list|faq-section|is_page\(.faq.|case .faq.' "$theme" | cut -c1-280 | head -65 || true
+          echo "Existing dedicated FAQ template:"
+          for file in "$theme/page-faq.php" "$theme/page.php"; do if test -f "$file"; then echo "FILE $file"; sed -n '1,210p' "$file"; fi; done
+          REMOTE
