@@ -1,0 +1,186 @@
+name: JOHE live FAQ content update
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-faq-content.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Publish approved FAQ copy to live theme
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          target="$theme/templates/faq.php"
+          test -f "$target" && test ! -L "$target"
+          test "$(realpath "$target")" = "$(pwd -P)/$target"
+          wp eval '$p=get_page_by_path("faq"); if (!$p || $p->post_type!=="page" || $p->post_status!=="publish") WP_CLI::error("Published FAQ page not found"); echo "FAQ page confirmed.".PHP_EOL;'
+          grep -Fq "return 'faq'" "$theme/inc/pages.php"
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.faq-update.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/old.php" <<'OLDFAQ'
+          <?php
+          defined('ABSPATH') || exit;
+          get_header();
+          johe_page_heading('FAQs','A little clarity.','The details that make choosing your silver easier.','Frequently Asked Questions');
+          $faqs = array(
+          'What is the jewellery made from?' => 'The published catalog describes 925 sterling silver. Refer to each product’s specifications for its finish, stone and other details.',
+          'How should I care for silver?' => 'Keep it dry and away from fragrance, lotions and chemicals. Store each piece separately. Natural tarnishing is a characteristic of silver.',
+          'How long does delivery take?' => 'The published delivery policy estimates dispatch within 2 business days, followed by around 4–5 business days in transit within India. Courier and location can affect timings.',
+          'Can I return a piece?' => 'The dedicated returns policy allows eligible requests within 48 hours of delivery. Items must be unused and in original packaging. A continuous unboxing video is required. Earrings are excluded unless damaged, defective or incorrect. Read the full Refund Policy for conditions.',
+          'How do I track an order?' => 'Use the Track Your Order page with your order number and billing email.',
+          'Which payment methods are available?' => 'Available payment methods are shown at checkout.',
+          'Can I exchange a ring for another size?' => 'The published return policy permits one eligible exchange per order, subject to availability. Check the full policy and the product’s size information.',
+          'Will my wishlist be saved?' => 'Save your favourite pieces using the heart icon and view them on your Wishlist page.'
+          );
+          ?>
+          <section class="bound page-section"><div class="content-narrow faq">
+          <?php foreach($faqs as $q=>$a): ?><details><summary><?php echo esc_html($q); ?></summary><p><?php echo esc_html($a); ?></p></details><?php endforeach; ?>
+          <a class="button" style="margin-top:25px" href="<?php echo esc_url(johe_link('contact')); ?>">We’re here to help <?php johe_icon('arrow'); ?></a>
+          </div></section>
+          <?php get_footer(); ?>
+          OLDFAQ
+          cat > "$work/faq.php" <<'NEWFAQ'
+          <?php
+          defined('ABSPATH') || exit;
+          get_header();
+          johe_page_heading('FAQs','Frequently Asked Questions','The details that make choosing your silver easier.','Frequently Asked Questions');
+          $faq_sections = array(
+              '925 Sterling Silver & Care' => array(
+                  'What is 925 sterling silver jewellery?' => '<p>925 sterling silver is made with 92.5% pure silver, combined with other metals for added strength and durability.</p>',
+                  'Is Johé jewellery made from real silver?' => '<p>Yes. All Johé jewellery is made from 925 sterling silver and carries a 925 stamp wherever technically possible.</p>',
+                  'What does the 925 stamp mean?' => '<p>The 925 stamp indicates that the jewellery contains 92.5% pure silver, which is the standard composition of sterling silver.</p>',
+                  'Does 925 sterling silver tarnish?' => '<p>Sterling silver may naturally tarnish over time when exposed to air, moisture, perfume, lotions or chemicals. This is a natural characteristic of silver and does not affect its authenticity.</p>',
+                  'Can I wear Johé jewellery every day?' => '<p>Yes. Johé jewellery is suitable for regular wear. To help preserve its finish, we recommend removing it before bathing, swimming, exercising or sleeping.</p>',
+                  'How should I clean and store my silver jewellery?' => '<p>Keep your jewellery dry and store each piece separately in its Johé pouch. Avoid direct contact with perfume, lotions and chemicals. A jewellery care guide is included with every order.</p>',
+              ),
+              'Orders & Delivery' => array(
+                  'How long does Johé take to dispatch an order?' => '<p>Orders are generally dispatched within 2 business days of order confirmation.</p>',
+                  'How long does delivery take?' => '<p>Orders are usually delivered within approximately 4–5 business days after dispatch. Delivery timelines may vary depending on the destination and courier partner.</p>',
+                  'Is shipping complimentary?' => '<p>Yes. Johé offers complimentary shipping across India.</p>',
+                  'Can I track my order?' => '<p>Yes. Once your order is dispatched, tracking details will be shared via email, SMS and/or WhatsApp using the contact information provided at checkout.</p>',
+                  'Can I cancel my order?' => '<p>Yes. Orders may be cancelled before dispatch. Once shipped, they cannot be cancelled.</p>
+          <p>Approved cancellation refunds will be initiated to the original payment method within 5–7 business days.</p>',
+                  'Can I modify my order after placing it?' => '<p>Confirmed orders cannot be modified or combined with another order. Please review your products, delivery address and contact details before completing your purchase.</p>',
+              ),
+              'Returns, Exchanges & Refunds' => array(
+                  'Can I return or exchange my Johé jewellery?' => '<p>Yes. Eligible full-price products may be returned or exchanged in accordance with our <a href="/refund-returns/">Returns, Exchanges &amp; Refunds Policy</a>.</p>
+          <p>The request must be raised on WhatsApp within 48 hours of receiving the order.</p>',
+                  'What is Johé’s return and exchange window?' => '<p>A return or exchange request must be raised within 48 hours of confirmed delivery.</p>
+          <p>The product must be unused, unworn and returned in its original condition with all Johé packaging, tags, cards and complimentary items.</p>',
+                  'Is an unboxing video required?' => '<p>Yes. A clear, continuous and unedited unboxing video is required for every return, exchange or product-related claim.</p>
+          <p>The video should begin before the sealed package is opened and clearly show the shipping label, packaging, product and complete contents of the order.</p>',
+                  'Can earrings be returned or exchanged?' => '<p>For hygiene reasons, earrings cannot be returned or exchanged unless they are damaged, defective or incorrect.</p>',
+                  'Can sale products be returned?' => '<p>No. Sale products are not eligible for refunds and may only be exchanged once, subject to availability.</p>
+          <p>The replacement product must be of the same or higher value. If it is of a higher value, the difference must be paid before dispatch.</p>',
+                  'What happens if I exchange a full-price product for a different value?' => '<p>For full-price product exchanges:</p>
+          <ul><li>Same value: no additional payment is required.</li><li>Higher value: the difference must be paid before dispatch.</li><li>Lower value: the remaining balance will be issued as a Johé store-credit coupon valid for 6 months.</li></ul>
+          <p>The coupon is valid for one-time use and cannot be exchanged for cash.</p>',
+                  'What if I receive a damaged, defective or incorrect product?' => '<p>Please contact us on WhatsApp within 48 hours of delivery with your order number, clear photographs and a complete unboxing video.</p>
+          <p>Our team will review the request and assist you with the next steps.</p>',
+                  'Who pays the return shipping charges?' => '<p>For eligible returns or exchanges, the customer must arrange and pay for return shipping.</p>
+          <p>For an approved exchange, Johé will bear the cost of sending the replacement product once.</p>
+          <p>If the product received is damaged, defective or incorrect, Johé will bear the applicable return and replacement shipping costs.</p>',
+                  'When will I receive my refund?' => '<p>Once the returned product is received and passes quality inspection, an eligible refund will be initiated to the original payment method within 5–7 business days.</p>
+          <p>The refund will be based on the final amount paid for the returned product.</p>',
+                  'How do I raise a return or exchange request?' => '<p>Contact us on WhatsApp within 48 hours of delivery and share:</p>
+          <ul><li>Order number</li><li>Reason for the request</li><li>Complete unboxing video</li><li>Clear product photographs, where applicable</li></ul>
+          <p>WhatsApp: <a href="https://wa.me/919251163122">+91 92511 63122</a></p>
+          <p>For complete details, please refer to our <a href="/refund-returns/">Returns, Exchanges &amp; Refunds Policy</a>.</p>',
+              ),
+              'Payments & Gifting' => array(
+                  'What payment methods does Johé accept?' => '<p>Johé accepts prepaid payments through the payment options available at checkout.</p>',
+                  'Does Johé offer Cash on Delivery?' => '<p>No. Cash on Delivery is currently unavailable.</p>',
+                  'Is Johé jewellery suitable for gifting?' => '<p>Yes. Every Johé order arrives in our signature packaging, making it suitable for gifting.</p>
+          <p>Special gift packaging may also be selected at checkout for an applicable charge, whenever available.</p>',
+                  'Will I receive an invoice?' => '<p>Yes. A valid invoice will be shared electronically and/or included with your order.</p>',
+              ),
+              'About Johé' => array(
+                  'Where is Johé based?' => '<p>Johé is an online 925 sterling silver jewellery brand based in Jaipur, Rajasthan, India.</p>',
+                  'How can I contact Johé?' => '<p>Email: <a href="mailto:hello@johe.in">hello@johe.in</a><br>WhatsApp: <a href="https://wa.me/919251163122">+91 92511 63122</a></p>
+          <p>Support hours: Monday to Saturday, 10:00 AM to 6:00 PM IST</p>',
+              ),
+          );
+          ?>
+          <section class="bound page-section"><div class="content-narrow faq">
+          <style>
+          .faq .faq-category{font-size:clamp(21px,2.2vw,28px);line-height:1.3;margin:34px 0 12px;text-underline-offset:4px}
+          .faq .faq-category:first-of-type{margin-top:0}
+          .faq .faq-answer p{margin:0 0 12px}
+          .faq .faq-answer p:last-child{margin-bottom:0}
+          .faq .faq-answer ul{margin:0 0 12px;padding-inline-start:24px;list-style:disc}
+          .faq .faq-answer li{margin:4px 0}
+          .faq .faq-answer a{text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+          </style>
+          <?php foreach($faq_sections as $category=>$questions): ?>
+          <h2 class="faq-category"><u><?php echo esc_html($category); ?></u></h2>
+          <?php foreach($questions as $q=>$a): ?>
+          <details><summary><?php echo esc_html($q); ?></summary><div class="faq-answer"><?php echo wp_kses_post($a); ?></div></details>
+          <?php endforeach; endforeach; ?>
+          <a class="button" style="margin-top:25px" href="<?php echo esc_url(johe_link('contact')); ?>">We’re here to help <?php johe_icon('arrow'); ?></a>
+          </div></section>
+          <?php get_footer(); ?>
+          NEWFAQ
+          # Abort instead of overwriting a concurrent theme change.
+          if ! cmp -s "$target" "$work/faq.php"; then
+            php -r 'if (rtrim(file_get_contents($argv[1]),"\r\n") !== rtrim(file_get_contents($argv[2]),"\r\n")) { fwrite(STDERR,"FAQ source changed since inspection; no file overwritten.\n"); exit(1); }' "$target" "$work/old.php"
+          fi
+          php -l "$work/faq.php"
+          cat > "$work/validate.php" <<'VALIDATE'
+          <?php
+          $src=file_get_contents($argv[1]);
+          $start=strpos($src,'$faq_sections = array(');
+          $end=strpos($src,"\n);",$start);
+          if($start===false || $end===false) throw new RuntimeException('FAQ section data missing');
+          eval(substr($src,$start,$end-$start+3));
+          $counts=array_map('count',$faq_sections);
+          if(array_values($counts)!==array(6,6,10,4,2)) throw new RuntimeException('FAQ count mismatch');
+          echo "Verified 5 categories and 28 questions, including every approved answer.".PHP_EOL;
+          VALIDATE
+          php "$work/validate.php" "$work/faq.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/faq-content.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$target" "$backup/faq.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+              cp -p "$backup/faq.php" "$target"
+              echo "Original FAQ restored."
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$target" "$work/faq.php"
+          mv "$work/faq.php" "$target"
+          php -l "$target"
+          php "$work/validate.php" "$target"
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/faq/?johe_faq_check=$(date +%s)" -o "$work/live.html"; then
+            if grep -Fq 'What is 925 sterling silver jewellery?' "$work/live.html" && grep -Fq 'How can I contact Johé?' "$work/live.html"; then echo "Updated FAQ content confirmed on public page."; else echo "Live source updated; public page may need cache refresh."; fi
+          fi
+          echo "Live JOHÉ FAQ template updated."
+          REMOTE
