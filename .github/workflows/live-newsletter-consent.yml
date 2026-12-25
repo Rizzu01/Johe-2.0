@@ -103,5 +103,9 @@ jobs:
             chmod --reference="$f" "$tmp"
             mv "$tmp" "$f"
           fi
+          wp eval 'if (function_exists("wpo_cache_flush")) { wpo_cache_flush(); echo "WP-Optimize page cache refreshed".PHP_EOL; }'
+          if wp plugin is-active litespeed-cache; then
+            wp litespeed-purge all
+          fi
           echo "Newsletter consent gate deployed to active JOHE theme"
           REMOTE
