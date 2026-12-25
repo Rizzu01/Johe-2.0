@@ -1,0 +1,38 @@
+name: JOHE live FAQ template source
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-faq-source.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Read FAQ template and route
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          echo "FAQ_TEMPLATE_BEGIN"
+          cat "$theme/templates/faq.php"
+          echo "FAQ_TEMPLATE_END"
+          echo "PAGE_ROUTING"
+          grep -n -i -C 4 'faq' "$theme/inc/pages.php" "$theme/functions.php" || true
+          REMOTE
