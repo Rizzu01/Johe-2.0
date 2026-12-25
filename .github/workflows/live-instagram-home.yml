@@ -1,0 +1,91 @@
+name: JOHE live Instagram homepage section
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-instagram-home.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Insert configured live Instagram feed before packaging
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          target="$theme/front-page.php"
+          test -f "$target" && test ! -L "$target"
+          test "$(realpath "$target")" = "$(pwd -P)/$target"
+          wp plugin is-active instagram-feed
+          wp eval 'global $wpdb; $table=$wpdb->prefix."sbi_feeds"; $feed=$wpdb->get_var("SELECT feed_name FROM `".$table."` WHERE id=1"); if($feed!=="johe.official"||!shortcode_exists("instagram-feed")) WP_CLI::error("Expected configured Instagram feed missing"); echo "Confirmed configured Instagram feed 1.".PHP_EOL;'
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.instagram-home.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/addition.txt" <<'ADD'
+          <?php if ( shortcode_exists( 'instagram-feed' ) ) : ?>
+          <section class="section bound johe-instagram-section" aria-labelledby="johe-instagram-title">
+          <div class="section-head">
+          <div><h2 id="johe-instagram-title">Follow us on Instagram</h2></div>
+          <a class="text-link" href="https://www.instagram.com/johe.official/" target="_blank" rel="noopener noreferrer">@johe.official <?php johe_icon( 'arrow' ); ?></a>
+          </div>
+          <?php echo do_shortcode( '[instagram-feed feed="1"]' ); ?>
+          </section>
+          <?php endif; ?>
+          ADD
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $addition=file_get_contents($argv[2]);
+          $anchor='<section class="section bound packaging-section">';
+          if(substr_count($s,$anchor)!==1) throw new RuntimeException('Expected final packaging section not found uniquely');
+          if(strpos($s,'johe-instagram-section')===false) {
+            $s=str_replace($anchor,$addition.$anchor,$s);
+          }
+          if(substr_count($s,'id="johe-instagram-title"')!==1 || strpos($s,'id="johe-instagram-title"')>=strpos($s,$anchor) || substr_count($s,'[instagram-feed feed="1"]')!==1) throw new RuntimeException('Instagram section placement check failed');
+          if(file_put_contents($argv[3],$s)!==strlen($s)) throw new RuntimeException('Incomplete write');
+          echo "Instagram section placed immediately before The finishing touch.".PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$target" "$work/addition.txt" "$work/front-page.php"
+          php -l "$work/front-page.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/instagram-home.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$target" "$backup/front-page.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+              cp -p "$backup/front-page.php" "$target"
+              echo "Original homepage restored."
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$target" "$work/front-page.php"
+          mv "$work/front-page.php" "$target"
+          php -l "$target"
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 30 "https://johe.in/?johe_instagram_check=$(date +%s)" -o "$work/home.html"; then
+            php -r '$s=file_get_contents($argv[1]); $a=strpos($s,"id=\"johe-instagram-title\""); $b=strpos($s,"packaging-section",$a===false?0:$a); if($a!==false && $b!==false && $a<$b){$part=substr($s,$a,$b-$a); echo "Live Instagram section order confirmed.".PHP_EOL; echo "Rendered Instagram item markers: ".substr_count($part,"sbi_item").PHP_EOL;} else echo "Live section could not yet be confirmed; check homepage cache.".PHP_EOL;' "$work/home.html"
+          fi
+          echo "Live JOHÉ Instagram section deployed."
+          REMOTE
