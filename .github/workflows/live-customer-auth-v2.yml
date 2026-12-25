@@ -1,0 +1,593 @@
+name: JOHE live two-step customer authentication
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-customer-auth-v2.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Deploy simplified two-step customer authentication
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          plugin=wp-content/plugins/johe-customer-auth
+          wp plugin is-active woocommerce
+          wp plugin is-active johe-customer-auth
+          test -d "$plugin" && test ! -L "$plugin"
+          test "$(realpath "$plugin")" = "$(pwd -P)/$plugin"
+          test -f "$plugin/johe-customer-auth.php" && test -f "$plugin/auth.js"
+          grep -Fq 'johe_auth_gate_url' "$theme/inc/ajax.php"
+          grep -Fq 'data.redirect' "$theme/assets/store.js"
+          wp eval 'if (!function_exists("wc_get_page_id") || get_post_status(wc_get_page_id("myaccount"))!=="publish") WP_CLI::error("My Account unavailable"); if (!function_exists("wc_create_new_customer") || !function_exists("wc_set_customer_auth_cookie") || !function_exists("wc_privacy_policy_text")) WP_CLI::error("Native account functions unavailable");'
+          mkdir -p "$HOME/johe-theme-backups"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/customer-auth-v2.XXXXXX")
+          chmod 700 "$backup"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.auth-v2-work.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/johe-customer-auth.php" <<'PLUGIN'
+          <?php
+          /**
+           * Plugin Name: JOHÉ Customer Authentication
+           * Description: Two-step customer account registration and sign-in with email verification.
+           * Version: 2.0.0
+           */
+          defined('ABSPATH') || exit;
+          
+          function johe_auth_table($which) {
+              global $wpdb;
+              return $wpdb->prefix . 'johe_auth_' . $which;
+          }
+          function johe_auth_install() {
+              global $wpdb;
+              require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+              $collate = $wpdb->get_charset_collate();
+              $ch = johe_auth_table('challenges');
+              $rl = johe_auth_table('limits');
+              dbDelta("CREATE TABLE $ch (
+                  challenge_key char(64) NOT NULL,
+                  code_hash char(64) NOT NULL,
+                  expires bigint unsigned NOT NULL,
+                  attempts int unsigned NOT NULL DEFAULT 0,
+                  PRIMARY KEY  (challenge_key),
+                  KEY expires (expires)
+              ) $collate;");
+              dbDelta("CREATE TABLE $rl (
+                  bucket_key char(64) NOT NULL,
+                  hits int unsigned NOT NULL DEFAULT 0,
+                  expires bigint unsigned NOT NULL,
+                  PRIMARY KEY  (bucket_key),
+                  KEY expires (expires)
+              ) $collate;");
+              foreach (array($ch,$rl) as $table) {
+                  if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table))) !== $table) {
+                      wp_die('JOHE authentication storage could not be initialized.');
+                  }
+              }
+              if (!wp_next_scheduled('johe_auth_cleanup')) {
+                  wp_schedule_event(time()+3600,'hourly','johe_auth_cleanup');
+              }
+          }
+          register_activation_hook(__FILE__,'johe_auth_install');
+          register_deactivation_hook(__FILE__, function(){ wp_clear_scheduled_hook('johe_auth_cleanup'); });
+          add_action('johe_auth_cleanup',function(){
+              global $wpdb;
+              foreach (array('challenges','limits') as $table) {
+                  $wpdb->query($wpdb->prepare('DELETE FROM '.johe_auth_table($table).' WHERE expires < %d',time()));
+              }
+          });
+          function johe_auth_session() {
+              if (!function_exists('WC') || !WC()) return null;
+              if (!WC()->session && function_exists('wc_load_cart') && did_action('woocommerce_init')) wc_load_cart();
+              return WC()->session;
+          }
+          function johe_auth_token() {
+              $s = johe_auth_session();
+              if (!$s) return '';
+              $token = $s->get('johe_auth_token');
+              if (!is_string($token) || strlen($token)!==64) {
+                  $token = bin2hex(random_bytes(32));
+                  $s->set('johe_auth_token',$token);
+              }
+              return $token;
+          }
+          function johe_auth_post($key) {
+              return isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
+          }
+          function johe_auth_digest($value) { return hash_hmac('sha256',$value,wp_salt('auth')); }
+          function johe_auth_email($value) { return strtolower(trim($value)); }
+          function johe_auth_check_token() {
+              $s = johe_auth_session();
+              $t = $s ? $s->get('johe_auth_token') : '';
+              $posted = johe_auth_post('johe_auth_token');
+              return is_string($t) && strlen($t)===64 && hash_equals($t,$posted);
+          }
+          // Atomic counters; failures refuse requests instead of disabling the limit.
+          function johe_auth_limit($scope,$value,$period,$max) {
+              global $wpdb;
+              $now=time();
+              $key=johe_auth_digest('rate|'.$scope.'|'.$value.'|'.intdiv($now,$period));
+              $t=johe_auth_table('limits');
+              $ok=$wpdb->query($wpdb->prepare("INSERT INTO $t (bucket_key,hits,expires) VALUES (%s,1,%d) ON DUPLICATE KEY UPDATE hits=hits+1",$key,($now-$now%$period)+$period+60));
+              if ($ok===false) return false;
+              $hits=$wpdb->get_var($wpdb->prepare("SELECT hits FROM $t WHERE bucket_key=%s",$key));
+              return $hits!==null && (int)$hits <= $max;
+          }
+          
+          // The OTP is scoped to browser session, email, purpose and (for sign-in) customer ID.
+          function johe_auth_key($email,$mode,$uid=0) {
+              return johe_auth_digest('v2|'.johe_auth_token().'|'.$mode.'|'.$uid.'|'.$email);
+          }
+          function johe_auth_error($message,$status=400) {
+              wp_send_json_error(array('message'=>$message),$status);
+          }
+          function johe_auth_credentials($mode,$email,$password) {
+              if (!is_email($email) || strlen($email)>254 || !is_string($password) || strlen($password)>4096 || $password==='') {
+                  johe_auth_error('Enter your email address and password.');
+              }
+              if ($mode==='register') {
+                  if (strlen($password)<8 || trim($password)!==$password) johe_auth_error('Use at least 8 characters, without spaces at the beginning or end.');
+                  if (!hash_equals($password,johe_auth_post('confirm'))) johe_auth_error('Your passwords do not match.');
+                  if (email_exists($email)) johe_auth_error('An account already exists for this email. Please sign in.');
+                  return 0;
+              }
+              // Validate using the native WordPress authentication filters; no login cookie is set here.
+              $u=wp_authenticate($email,$password);
+              if (is_wp_error($u) || !($u instanceof WP_User) || !hash_equals(johe_auth_email($u->user_email),$email)) {
+                  johe_auth_error('Email or password is incorrect.',401);
+              }
+              return (int)$u->ID;
+          }
+          function johe_auth_request() {
+              if (is_user_logged_in() || 'POST'!==($_SERVER['REQUEST_METHOD'] ?? '') ||
+                  '1'!==($_SERVER['HTTP_X_JOHE_AUTH'] ?? '') ||
+                  !check_ajax_referer('johe_auth_v2','nonce',false) || !johe_auth_check_token()) {
+                  johe_auth_error('Please refresh the account page and try again.',403);
+              }
+              $mode=johe_auth_post('mode');
+              $step=johe_auth_post('step');
+              if (!in_array($mode,array('register','login'),true) || !in_array($step,array('send','verify'),true)) johe_auth_error('Invalid request.');
+              if ($mode==='register' && 'yes'!==get_option('woocommerce_enable_myaccount_registration')) johe_auth_error('Registration is currently unavailable.',403);
+              $email=johe_auth_email(johe_auth_post('email'));
+              $password=johe_auth_post('password');
+              $token=johe_auth_token();
+              $ip=(string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+              // Limit password checks as well as email sends, before checking credentials.
+              if (!johe_auth_limit('auth-v2-ip',$ip,3600,60) || !johe_auth_limit('auth-v2-session',$token,3600,24) ||
+                  !johe_auth_limit('auth-v2-email',$email,3600,24)) {
+                  johe_auth_error('Too many attempts. Please try again later.',429);
+              }
+              $uid=johe_auth_credentials($mode,$email,$password);
+              global $wpdb;
+              $table=johe_auth_table('challenges');
+              $key=johe_auth_key($email,$mode,$uid);
+              if ($step==='send') {
+                  if (!johe_auth_limit('v2-send-ip',$ip,3600,20) || !johe_auth_limit('v2-send-session',$token,3600,5) ||
+                      !johe_auth_limit('v2-send-email',$email,3600,5) || !johe_auth_limit('v2-send-global','all',3600,200) ||
+                      !johe_auth_limit('v2-send-cooldown',$token,60,1)) {
+                      johe_auth_error('Please wait before requesting another code.',429);
+                  }
+                  $code=str_pad((string)random_int(0,999999),6,'0',STR_PAD_LEFT);
+                  $hash=johe_auth_digest('otp|'.$key.'|'.$code);
+                  if ($wpdb->replace($table,array('challenge_key'=>$key,'code_hash'=>$hash,'expires'=>time()+600,'attempts'=>0),array('%s','%s','%d','%d'))===false) {
+                      johe_auth_error('Verification is temporarily unavailable. Try again later.',503);
+                  }
+                  $purpose=$mode==='register' ? 'creating your account' : 'signing in';
+                  $sent=wp_mail($email,'JOHÉ — Your email verification code',"Your JOHÉ code for ".$purpose." is: ".$code."\n\nIt expires in 10 minutes. Do not share this code. If you did not request it, ignore this email.");
+                  if (!$sent) {
+                      $wpdb->delete($table,array('challenge_key'=>$key,'code_hash'=>$hash),array('%s','%s'));
+                      johe_auth_error('We could not send the email. Please try again later.',503);
+                  }
+                  wp_send_json_success(array('message'=>'Verification code sent.'));
+              }
+              $code=trim(johe_auth_post('code'));
+              if (!preg_match('/^[0-9]{6}$/D',$code)) johe_auth_error('Enter the 6-digit verification code.');
+              $now=time();
+              $hash=johe_auth_digest('otp|'.$key.'|'.$code);
+              $attempt=$wpdb->query($wpdb->prepare("UPDATE $table SET attempts=attempts+1 WHERE challenge_key=%s AND expires>%d AND attempts<5",$key,$now));
+              if ($attempt!==1 || $wpdb->query($wpdb->prepare("DELETE FROM $table WHERE challenge_key=%s AND code_hash=%s AND expires>%d AND attempts<=5",$key,$hash,$now))!==1) {
+                  johe_auth_error('Incorrect or expired code. Try again or request a new one.',400);
+              }
+              // Account creation or login only happens after the single-use verification succeeds.
+              if ($mode==='register') {
+                  $id=wc_create_new_customer($email,'',$password);
+                  if (is_wp_error($id)) johe_auth_error(wp_strip_all_tags($id->get_error_message()),400);
+                  update_user_meta($id,'_johe_email_verified_at',time());
+                  wc_set_customer_auth_cookie($id);
+              } else {
+                  // Native signon fires normal login hooks and establishes the authenticated session.
+                  $user=wp_signon(array('user_login'=>$email,'user_password'=>$password,'remember'=>false),is_ssl());
+                  if (is_wp_error($user) || (int)$user->ID!==$uid) johe_auth_error('Unable to sign in. Please request a new code.',401);
+                  wp_set_current_user($user->ID);
+                  if (WC()->session && is_callable(array(WC()->session,'init_session_cookie'))) WC()->session->init_session_cookie();
+                  update_user_meta($user->ID,'_johe_email_verified_at',time());
+              }
+              $s=johe_auth_session();
+              if ($s) {
+                  $s->__unset('johe_auth_pending');
+                  $s->__unset('johe_auth_guest');
+                  $s->__unset('johe_auth_token');
+                  $s->save_data();
+              }
+              wp_send_json_success(array('redirect'=>home_url('/')));
+          }
+          add_action('wp_ajax_nopriv_johe_auth_v2','johe_auth_request');
+          
+          // Do not allow the old WooCommerce forms to bypass the verification step.
+          add_filter('woocommerce_process_registration_errors',function($errors) {
+              $errors->add('johe_verify_required','Create your account on the JOHÉ account page to verify your email.');
+              return $errors;
+          },999,1);
+          add_filter('woocommerce_process_login_errors',function($errors) {
+              $errors->add('johe_verify_required','Sign in on the JOHÉ account page to verify your email.');
+              return $errors;
+          },999,1);
+          // Prevent core password-only interactive login for retail customers. Admin and staff logins,
+          // existing authenticated sessions and API/application-password integrations are unaffected.
+          add_filter('authenticate',function($user,$username,$password){
+              if (!($user instanceof WP_User) || $password==='' || !in_array('customer',(array)$user->roles,true) ||
+                  user_can($user,'manage_options') || user_can($user,'manage_woocommerce')) return $user;
+              if ('wp-login.php'===($GLOBALS['pagenow'] ?? '') && !wp_doing_ajax()) {
+                  return new WP_Error('johe_verify_required','Please sign in through the JOHÉ My Account page for email verification.');
+              }
+              return $user;
+          },99,3);
+          
+          function johe_auth_pending() {
+              $s=johe_auth_session();
+              return !is_user_logged_in() && $s && $s->get('johe_auth_pending') && WC()->cart && !WC()->cart->is_empty();
+          }
+          function johe_auth_gate_url() {
+              return johe_auth_pending() ? add_query_arg('johe_cart_login','1',wc_get_page_permalink('myaccount')) : '';
+          }
+          add_action('woocommerce_add_to_cart',function(){
+              if (is_user_logged_in()) return;
+              $s=johe_auth_session();
+              if ($s) {
+                  $s->__unset('johe_auth_guest');
+                  $s->set('johe_auth_pending',true);
+              }
+          },20);
+          add_filter('woocommerce_add_to_cart_redirect',function($url){
+              $gate=johe_auth_gate_url();
+              return $gate ?: $url;
+          },99);
+          add_action('wp_ajax_nopriv_johe_auth_cart_gate',function(){
+              wp_send_json_success(array('redirect'=>johe_auth_gate_url()));
+          });
+          add_filter('woocommerce_checkout_registration_required','__return_true',100);
+          add_filter('woocommerce_checkout_registration_enabled','__return_false',100);
+          add_action('template_redirect',function(){
+              if (!function_exists('is_account_page') || is_user_logged_in()) return;
+              // Keep order-pay, order-received and payment gateway endpoints working.
+              if (is_checkout() && !is_wc_endpoint_url() && !wp_doing_ajax() && 'GET'===($_SERVER['REQUEST_METHOD'] ?? '')) {
+                  wp_safe_redirect(wc_get_page_permalink('myaccount'));
+                  exit;
+              }
+              if (!is_account_page()) return;
+              nocache_headers();
+              $s=johe_auth_session();
+              if (!$s) return;
+              $s->set_customer_session_cookie(true);
+              $s->__unset('johe_auth_guest');
+              johe_auth_token();
+          },1);
+          // Override only the account login template, preserving the rest of the live theme.
+          add_filter('wc_get_template',function($file,$name){
+              if ('myaccount/form-login.php'===$name && is_account_page() && !is_user_logged_in()) return __DIR__.'/form-account.php';
+              return $file;
+          },999,2);
+          add_action('wp_enqueue_scripts',function(){
+              $file=get_theme_file_path('assets/store.js');
+              if (wp_script_is('johe','enqueued') && is_file($file)) {
+                  $obj=wp_scripts()->registered['johe'] ?? null;
+                  if ($obj) $obj->ver=(string)filemtime($file);
+              }
+              if (!function_exists('WC')) return;
+              wp_enqueue_script('johe-customer-auth',plugin_dir_url(__FILE__).'auth.js',array(),'2.0.0',true);
+              wp_localize_script('johe-customer-auth','joheAuth',array(
+                  'ajax'=>admin_url('admin-ajax.php'),
+                  'nonce'=>wp_create_nonce('johe_auth_v2'),
+                  'guest'=>!is_user_logged_in(),
+              ));
+              if (function_exists('is_account_page') && is_account_page() && !is_user_logged_in()) {
+                  wp_enqueue_style('johe-customer-auth',plugin_dir_url(__FILE__).'auth.css',array(),'2.0.0');
+              }
+          },100);
+          
+          PLUGIN
+          cat > "$work/form-account.php" <<'FORM'
+          <?php
+          defined('ABSPATH') || exit;
+          $login=wc_get_page_permalink('myaccount');
+          $allow='yes'===get_option('woocommerce_enable_myaccount_registration');
+          $signup=$allow && isset($_GET['mode']) && is_string($_GET['mode']) && 'register'===sanitize_key(wp_unslash($_GET['mode']));
+          $create=add_query_arg('mode','register',$login);
+          $mode=$signup?'register':'login';
+          ?>
+          <div class="johe-auth-v2" data-johe-auth-root>
+              <?php if (johe_auth_pending()) : ?><p class="johe-auth-cart-note">Your bag is saved. <?php echo $signup?'Create an account':'Sign in'; ?> to continue.</p><?php endif; ?>
+              <?php if ($allow) : ?>
+              <nav class="auth-tabs" aria-label="Account options" data-auth-tabs>
+                  <a href="<?php echo esc_url($login); ?>" <?php if (!$signup) echo 'class="active" aria-current="page"'; ?>>Sign in</a>
+                  <a href="<?php echo esc_url($create); ?>" <?php if ($signup) echo 'class="active" aria-current="page"'; ?>>Create account</a>
+              </nav>
+              <?php endif; ?>
+              <form class="auth-form johe-auth-form" method="post" data-auth-form data-auth-mode="<?php echo esc_attr($mode); ?>">
+                  <input type="hidden" name="johe_auth_token" value="<?php echo esc_attr(johe_auth_token()); ?>">
+                  <div data-auth-credentials class="johe-auth-step">
+                      <label class="field" for="johe-auth-email">Email address
+                          <input id="johe-auth-email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="254">
+                      </label>
+                      <label class="field" for="johe-auth-password">Password
+                          <input id="johe-auth-password" type="password" name="password" autocomplete="<?php echo $signup?'new-password':'current-password'; ?>" <?php if ($signup) echo 'minlength="8"'; ?> maxlength="256" required>
+                      </label>
+                      <?php if ($signup) : ?>
+                      <label class="field" for="johe-auth-confirm">Re-enter password
+                          <input id="johe-auth-confirm" type="password" name="confirm" minlength="8" maxlength="256" autocomplete="new-password" required>
+                      </label>
+                      <?php else : ?>
+                      <p class="johe-auth-forgot"><a href="<?php echo esc_url(wc_lostpassword_url()); ?>">Forgot password?</a></p>
+                      <?php endif; ?>
+                      <button class="button full" type="submit" data-auth-continue>Continue</button>
+                      <?php if ($signup) : ?>
+                          <div class="johe-auth-privacy"><?php wc_privacy_policy_text('registration'); ?></div>
+                      <?php endif; ?>
+                  </div>
+                  <div data-auth-verification class="johe-auth-step" hidden>
+                      <h2 class="johe-auth-step-title" tabindex="-1">Verify your email</h2>
+                      <p class="johe-auth-instructions">Enter the 6-digit code sent to <strong data-auth-email></strong>.</p>
+                      <label class="field" for="johe-auth-code">Verification code
+                          <input id="johe-auth-code" class="johe-auth-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" placeholder="000000" maxlength="6" disabled>
+                      </label>
+                      <button type="submit" class="button full" data-auth-verify><?php echo $signup?'Verify &amp; create account':'Verify &amp; sign in'; ?></button>
+                      <div class="johe-auth-code-actions">
+                          <button type="button" data-auth-back>Back</button>
+                          <button type="button" data-auth-resend>Resend code</button>
+                      </div>
+                  </div>
+                  <p class="johe-auth-feedback" data-auth-status role="status" aria-live="polite" hidden></p>
+                  <noscript><p>Please enable JavaScript to verify your email.</p></noscript>
+              </form>
+              <div class="johe-auth-success" data-auth-success role="status" aria-live="polite" hidden>
+                  <span class="johe-auth-check" aria-hidden="true">&#10003;</span>
+                  <h2><?php echo $signup?'Account created!':'Signed in!'; ?></h2>
+                  <p>Redirecting you to JOHÉ…</p>
+                  <a href="<?php echo esc_url(home_url('/')); ?>">Go to homepage</a>
+              </div>
+          </div>
+          
+          FORM
+          cat > "$work/auth.js" <<'JS'
+          (() => {
+            "use strict";
+            const config = window.joheAuth;
+            if (!config) return;
+            const safeRedirect = value => {
+              if (!value) return;
+              const url = new URL(value, location.href);
+              if (url.origin === location.origin) location.assign(url.href);
+            };
+            function initialize() {
+              const root = document.querySelector("[data-johe-auth-root]");
+              const form = root?.querySelector("[data-auth-form]");
+              if (form) {
+                const credentials = form.querySelector("[data-auth-credentials]");
+                const verification = form.querySelector("[data-auth-verification]");
+                const email = form.elements.email, password = form.elements.password, confirm = form.elements.confirm;
+                const code = form.elements.code;
+                const next = form.querySelector("[data-auth-continue]"), verify = form.querySelector("[data-auth-verify]");
+                const resend = form.querySelector("[data-auth-resend]"), back = form.querySelector("[data-auth-back]");
+                const status = form.querySelector("[data-auth-status]");
+                const registration = form.dataset.authMode === "register";
+                let stage = "credentials", busy = false, timer = null, until = 0;
+                function feedback(message, error = false) {
+                  status.hidden = !message;
+                  status.textContent = message || "";
+                  status.classList.toggle("is-error", error);
+                }
+                function updateResend() {
+                  const remaining = Math.max(0, Math.ceil((until-Date.now())/1000));
+                  resend.disabled = busy || remaining > 0;
+                  resend.textContent = remaining ? "Resend in "+remaining+"s" : "Resend code";
+                  if (!remaining && timer) { clearInterval(timer); timer=null; }
+                }
+                function cooldown() {
+                  until = Date.now()+60000;
+                  if (timer) clearInterval(timer);
+                  timer = setInterval(updateResend,1000);
+                  updateResend();
+                }
+                function lock(value) {
+                  busy=value;
+                  next.disabled=verify.disabled=back.disabled=value;
+                  updateResend();
+                }
+                function showCode() {
+                  stage="verification";
+                  credentials.hidden=true;
+                  verification.hidden=false;
+                  code.disabled=false;
+                  code.required=true;
+                  code.value="";
+                  form.querySelector("[data-auth-email]").textContent=email.value;
+                  code.focus();
+                }
+                function showCredentials() {
+                  stage="credentials";
+                  verification.hidden=true;
+                  credentials.hidden=false;
+                  code.required=false;
+                  code.disabled=true;
+                  code.value="";
+                  feedback("");
+                  email.focus();
+                }
+                async function request(step) {
+                  if (busy) return;
+                  if (registration && password.value!==confirm.value) {
+                    feedback("Your passwords do not match.",true);
+                    if (stage==="credentials") confirm.focus();
+                    return;
+                  }
+                  const params = {action:"johe_auth_v2",nonce:config.nonce,johe_auth_token:form.elements.johe_auth_token.value,
+                    mode:form.dataset.authMode,step,email:email.value,password:password.value,confirm:confirm?.value||"",code:code.value};
+                  const button = step==="send" ? next : verify;
+                  const label=button.textContent;
+                  lock(true); button.textContent=step==="send"?"Sending code…":"Verifying…";
+                  feedback("");
+                  try {
+                    const response=await fetch(config.ajax,{method:"POST",credentials:"same-origin",headers:{"X-Johe-Auth":"1"},body:new URLSearchParams(params)});
+                    const data=await response.json();
+                    if (!data.success) {
+                      feedback(data?.data?.message || "Something went wrong. Please try again.",true);
+                      if (step==="send" && response.status===429 && stage==="verification") cooldown();
+                      return;
+                    }
+                    if (step==="send") {
+                      showCode(); cooldown();
+                      feedback("Code sent. It expires in 10 minutes.");
+                    } else {
+                      if (timer) clearInterval(timer);
+                      form.reset();
+                      form.hidden=true;
+                      root.querySelector("[data-auth-tabs]")?.setAttribute("hidden","");
+                      root.querySelector(".johe-auth-cart-note")?.setAttribute("hidden","");
+                      root.querySelector("[data-auth-success]").hidden=false;
+                      stage="success";
+                      setTimeout(()=>safeRedirect(data.data?.redirect),1600);
+                    }
+                  } catch (_) { feedback("Connection error. Please try again.",true); }
+                  finally { button.textContent=label; lock(false); }
+                }
+                form.addEventListener("submit",event=>{
+                  event.preventDefault();
+                  if (stage==="credentials") request("send");
+                  else if (stage==="verification") request("verify");
+                });
+                back.addEventListener("click",showCredentials);
+                resend.addEventListener("click",()=>request("send"));
+                code.addEventListener("input",()=>{code.value=code.value.replace(/[^0-9]/g,"").slice(0,6);});
+              }
+              if (config.guest && window.jQuery) {
+                window.jQuery(document.body).on("added_to_cart",async ()=>{
+                  try {
+                    const response=await fetch(config.ajax,{method:"POST",credentials:"same-origin",body:new URLSearchParams({action:"johe_auth_cart_gate"})});
+                    const data=await response.json();
+                    if (data.success) safeRedirect(data.data?.redirect);
+                  } catch (_) {}
+                });
+              }
+            }
+            if (document.readyState==="loading") document.addEventListener("DOMContentLoaded",initialize,{once:true});
+            else initialize();
+          })();
+          JS
+          cat > "$work/auth.css" <<'CSS'
+          #main .johe-auth-v2 [hidden]{display:none!important}
+          #main .johe-auth-v2{width:100%;max-width:460px;margin-inline:auto;color:var(--ink,#211c18)}
+          #main .johe-auth-v2 .auth-tabs{margin-bottom:24px}
+          #main .johe-auth-v2 .johe-auth-step{display:flex;flex-direction:column;gap:16px}
+          #main .johe-auth-v2 .auth-form label.field{display:block;margin:0!important;font-size:13px;line-height:1.5}
+          #main .johe-auth-v2 .auth-form input:not([type=hidden]){width:100%;min-width:0;margin-top:7px!important;min-height:46px;box-sizing:border-box;font-size:16px}
+          #main .johe-auth-v2 .button{min-height:48px;width:100%;margin:2px 0 0}
+          #main .johe-auth-v2 .button:disabled{opacity:.6;cursor:wait}
+          #main .johe-auth-v2 .johe-auth-cart-note{font-size:13px;margin:0 0 16px;line-height:1.6}
+          #main .johe-auth-v2 .johe-auth-forgot{text-align:right;font-size:13px;margin:-4px 0 0}
+          #main .johe-auth-v2 .johe-auth-forgot a,#main .johe-auth-v2 .johe-auth-privacy a{color:var(--brand,#68251b);text-underline-offset:3px}
+          #main .johe-auth-v2 .johe-auth-privacy{font-size:11px;line-height:1.6;color:var(--muted,#6a605b)}
+          #main .johe-auth-v2 .johe-auth-privacy p{margin:0;font-size:inherit}
+          #main .johe-auth-v2 .johe-auth-step-title,#main .johe-auth-v2 .johe-auth-success h2{font:400 27px/1.2 var(--serif,Georgia,serif);margin:0}
+          #main .johe-auth-v2 .johe-auth-instructions{font-size:14px;line-height:1.6;margin:0;overflow-wrap:anywhere}
+          #main .johe-auth-v2 .johe-auth-code{letter-spacing:.28em;text-align:center}
+          #main .johe-auth-v2 .johe-auth-code-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+          #main .johe-auth-v2 .johe-auth-code-actions button{appearance:none;background:none!important;border:0!important;color:var(--brand,#68251b)!important;padding:8px 0;min-height:36px;width:auto!important;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;font-size:13px}
+          #main .johe-auth-v2 .johe-auth-code-actions button:disabled{opacity:.55;cursor:default;text-decoration:none}
+          #main .johe-auth-v2 .johe-auth-feedback{font-size:13px;line-height:1.6;margin:12px 0 0;color:#325d40}
+          #main .johe-auth-v2 .johe-auth-feedback.is-error{color:#a52525}
+          #main .johe-auth-v2 .johe-auth-success{text-align:center;padding:22px 0 14px}
+          #main .johe-auth-v2 .johe-auth-check{display:grid;place-items:center;border:1px solid #abd9b9;background:#edf8f0;color:#26863e;border-radius:50%;width:64px;height:64px;font-size:35px;margin:0 auto 18px}
+          #main .johe-auth-v2 .johe-auth-success p{margin:12px 0;font-size:14px}
+          #main .johe-auth-v2 .johe-auth-success a{color:var(--brand,#68251b);font-size:13px;text-decoration:underline}
+          @media(max-width:760px){#main .johe-auth-v2 .johe-auth-step{gap:13px}#main .johe-auth-v2 .johe-auth-step-title{font-size:24px}}
+          
+          CSS
+          cat > "$work/options.php" <<'OPTIONS'
+          <?php
+          $keys=array('woocommerce_enable_myaccount_registration','woocommerce_registration_generate_username','woocommerce_registration_generate_password','woocommerce_enable_signup_and_login_from_checkout','woocommerce_enable_guest_checkout');
+          $mode=$args[0];
+          $file=$args[1];
+          if ($mode==='backup') {
+              $options=array();
+              foreach ($keys as $key) $options[$key]=get_option($key,null);
+              if (file_put_contents($file,wp_json_encode($options))===false) throw new RuntimeException('Option backup failed');
+              chmod($file,0600);
+          } elseif ($mode==='apply') {
+              $values=array('yes','yes','no','no','no');
+              foreach ($keys as $i=>$key) {
+                  update_option($key,$values[$i]);
+                  if (get_option($key)!==$values[$i]) throw new RuntimeException('Could not set customer registration option');
+              }
+              echo "Guest checkout disabled; account login and registration enabled.".PHP_EOL;
+          } elseif ($mode==='restore') {
+              $options=json_decode(file_get_contents($file),true);
+              foreach ($keys as $key) {
+                  if ($options[$key]===null) delete_option($key);
+                  else update_option($key,$options[$key]);
+              }
+          }
+          
+          OPTIONS
+          php -l "$work/johe-customer-auth.php"
+          php -l "$work/form-account.php"
+          php -l "$work/options.php"
+          if command -v node >/dev/null 2>&1; then node --check "$work/auth.js"; fi
+          cp -a "$plugin" "$backup/plugin"
+          wp eval-file "$work/options.php" backup "$backup/options.json"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+              set +e
+              cp -a "$backup/plugin/." "$plugin/"
+              for f in form-account.php auth.css; do
+                if test ! -e "$backup/plugin/$f"; then rm -f "$plugin/$f"; fi
+              done
+              wp eval-file "$work/options.php" restore "$backup/options.json"
+              echo "Deployment failed; restored previous authentication plugin and settings."
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          for f in form-account.php auth.css auth.js johe-customer-auth.php; do
+            install -m 644 "$work/$f" "$plugin/$f.new"
+            mv -f "$plugin/$f.new" "$plugin/$f"
+          done
+          wp eval 'if (!function_exists("johe_auth_request") || !has_action("wp_ajax_nopriv_johe_auth_v2") || !has_filter("woocommerce_checkout_registration_required")) WP_CLI::error("New authentication hooks missing"); if (!is_readable(WP_PLUGIN_DIR."/johe-customer-auth/form-account.php")) WP_CLI::error("Account template missing"); echo "Two-step authentication hooks loaded.".PHP_EOL;'
+          wp eval-file "$work/options.php" apply "$backup/options.json"
+          wp plugin is-active johe-customer-auth
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Page cache purge requires manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge requires manual action."; fi
+          echo "Live JOHÉ two-step registration and sign-in deployed."
+          REMOTE
