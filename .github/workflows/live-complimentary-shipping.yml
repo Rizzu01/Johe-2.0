@@ -1,0 +1,76 @@
+name: JOHE live complimentary shipping
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-complimentary-shipping.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Update shipping display labels only
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          f=wp-content/themes/johe-theme/inc/cart.php
+          test -f "$f"
+          test ! -L "$f"
+          test "$(realpath "$f")" = "$(pwd -P)/$f"
+          tmp=$(mktemp "$(dirname "$f")/.cart-label.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          php /dev/stdin "$f" "$tmp" <<'PHP'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $old=<<<'OLD'
+          $cart->get_shipping_total() > 0 ? wp_kses_post( $cart->get_cart_shipping_total() ) : 'Included'
+          OLD;
+          $new=str_replace("'Included'","'Complimentary'",$old);
+          if (substr_count($s,$old)===1) {
+              $s=str_replace($old,$new,$s);
+          } elseif (substr_count($s,$new)!==1) {
+              throw new RuntimeException('Expected one shipping display expression');
+          }
+          $hook=<<<'HOOK'
+          /* JOHÉ complimentary shipping display — checkout labels only. */
+          add_filter( 'woocommerce_cart_shipping_method_full_label', function ( $label, $method ) {
+          	$checkout_refresh = defined( 'WC_DOING_AJAX' ) && WC_DOING_AJAX
+          		&& isset( $_GET['wc-ajax'] ) && is_string( $_GET['wc-ajax'] )
+          		&& 'update_order_review' === sanitize_key( wp_unslash( $_GET['wc-ajax'] ) );
+          	if ( ( is_checkout() || $checkout_refresh ) && 'free_shipping' === $method->get_method_id() && 0.0 === (float) $method->get_cost() ) {
+          		return 'Complimentary';
+          	}
+          	return $label;
+          }, 20, 2 );
+          HOOK;
+          if (strpos($s,'JOHÉ complimentary shipping display')===false) {
+              if (preg_match('/\?>\s*$/',$s)) throw new RuntimeException('Unexpected PHP closing tag');
+              $s=rtrim($s)."\n\n".$hook."\n";
+          }
+          if (file_put_contents($argv[2],$s)!==strlen($s)) throw new RuntimeException('Incomplete write');
+          PHP
+          php -l "$tmp"
+          if ! cmp -s "$f" "$tmp"; then
+            mkdir -p "$HOME/johe-theme-backups"
+            cp -p "$f" "$HOME/johe-theme-backups/cart-shipping-label-$(date +%Y%m%d-%H%M%S).php"
+            chmod --reference="$f" "$tmp"
+            mv "$tmp" "$f"
+          fi
+          echo "Complimentary shipping display deployed; shipping calculation unchanged"
+          REMOTE
