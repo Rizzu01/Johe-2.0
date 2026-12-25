@@ -77,7 +77,7 @@ function johe_bag() {
 		<span>− <?php echo wp_kses_post( wc_price( $cart->get_coupon_discount_amount( $code, ! $cart->display_prices_including_tax() ) ) ); ?></span></div>
 	<?php endforeach; ?>
 	<?php if ( $cart->needs_shipping() ) : ?>
-	<div class="summary-row"><span>Shipping</span><span><?php echo $cart->get_shipping_total() > 0 ? wp_kses_post( $cart->get_cart_shipping_total() ) : 'Included'; ?></span></div>
+	<div class="summary-row"><span>Shipping</span><span><?php echo $cart->get_shipping_total() > 0 ? wp_kses_post( $cart->get_cart_shipping_total() ) : 'Complimentary'; ?></span></div>
 	<?php endif; ?>
 	<?php foreach ( $cart->get_fees() as $fee ) : ?>
 		<div class="summary-row"><span><?php echo esc_html( $fee->name ); ?></span><span><?php wc_cart_totals_fee_html( $fee ); ?></span></div>
@@ -153,3 +153,14 @@ add_action( 'woocommerce_cart_item_removed', function ( $key, $cart ) {
 		WC()->session->__unset( 'johe_gift' );
 	}
 }, 10, 2 );
+
+/* JOHÉ complimentary shipping display — checkout labels only. */
+add_filter( 'woocommerce_cart_shipping_method_full_label', function ( $label, $method ) {
+	$checkout_refresh = defined( 'WC_DOING_AJAX' ) && WC_DOING_AJAX
+		&& isset( $_GET['wc-ajax'] ) && is_string( $_GET['wc-ajax'] )
+		&& 'update_order_review' === sanitize_key( wp_unslash( $_GET['wc-ajax'] ) );
+	if ( ( is_checkout() || $checkout_refresh ) && 'free_shipping' === $method->get_method_id() && 0.0 === (float) $method->get_cost() ) {
+		return 'Complimentary';
+	}
+	return $label;
+}, 20, 2 );
