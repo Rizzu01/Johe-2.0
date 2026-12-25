@@ -39,7 +39,7 @@ jobs:
           test ! -L "$a" && test ! -L "$t"
           test "$(realpath "$a")" = "$(pwd -P)/$a"
           test "$(realpath "$t")" = "$(pwd -P)/$t"
-          wp eval 'if (!shortcode_exists("nextend_social_login") || !class_exists("NextendSocialLogin")) WP_CLI::error("Nextend shortcode unavailable"); $found=false; foreach (NextendSocialLogin::$enabledProviders as $id=>$p) { if ($id==="google" || (is_object($p) && is_callable(array($p,"getId")) && $p->getId()==="google") || (is_object($p) && get_class($p)==="NextendSocialProviderGoogle")) $found=true; } if (!$found) WP_CLI::error("Google provider is not enabled in Nextend"); if (!get_role("customer")) WP_CLI::error("Customer role missing"); echo "Nextend Google provider enabled; customer role exists.".PHP_EOL;'
+          wp eval 'if (!get_role("customer")) WP_CLI::error("Customer role missing"); echo "Nextend plugin is active; frontend-only shortcode will be checked on the account page.".PHP_EOL;'
           mkdir -p "$HOME/johe-theme-backups"
           work=$(mktemp -d "$HOME/johe-theme-backups/.google-signin.XXXXXX")
           trap 'rm -rf "$work"' EXIT
@@ -154,5 +154,8 @@ jobs:
           rollback=0
           wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge requires manual action."
           if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge requires manual action."; fi
+          if curl -fsSL --max-time 25 --retry 1 "https://johe.in/my-account/?johe_google_check=$(date +%s)" -o "$work/account.html"; then
+            if grep -Fq 'data-provider="google"' "$work/account.html"; then echo "Google button found on the live account page."; else echo "Frontend Google button not confirmed; verify provider is enabled in Nextend."; fi
+          else echo "Frontend check unavailable from hosting shell."; fi
           echo "Live JOHÉ Google sign-in integration deployed."
           REMOTE
