@@ -9,6 +9,7 @@
 </div>
 <div class="footer-links">
 <h2>Information</h2>
+<a class="johe-return-policy-link" href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Return &amp; Exchange Policy</a>
 <?php if ( has_nav_menu( 'information' ) ) {
 	$johe_footer_filter = static function ( $items, $args ) {
 		if ( 'information' !== $args->theme_location ) return $items;
@@ -21,7 +22,6 @@
 	remove_filter( 'wp_nav_menu_objects', $johe_footer_filter, 10 );
 } else { ?>
 <a href="<?php echo esc_url( johe_link( 'privacy-policy' ) ); ?>">Privacy Policy</a>
-<a href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Refund Policy</a>
 <a href="<?php echo esc_url( johe_link( 'term-and-conditions' ) ); ?>">Terms & Conditions</a>
 <a href="<?php echo esc_url( johe_link( 'shipping-policy' ) ); ?>">Shipping Policy</a>
 <?php } ?>
