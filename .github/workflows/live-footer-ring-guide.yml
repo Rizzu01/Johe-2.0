@@ -1,0 +1,171 @@
+name: JOHE live footer and ring size guide update
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-footer-ring-guide.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Rearrange live footer and restrict size guidance to rings
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          footer="$theme/footer.php"
+          purchase="$theme/inc/product.php"
+          single="$theme/woocommerce/single-product.php"
+          for f in "$footer" "$purchase" "$single"; do test -f "$f" && test ! -L "$f"; test "$(realpath "$f")" = "$(pwd -P)/$f"; done
+          wp eval 'foreach(array("rings-men","rings-women") as $slug) if(!get_term_by("slug",$slug,"product_cat")) WP_CLI::error("Ring category missing"); echo "Both ring category slugs verified.".PHP_EOL;'
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.footer-ring-guide.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/old-links.txt" <<'OLDLINKS'
+          <div class="footer-links">
+          <h2>Information</h2>
+          <a class="johe-return-policy-link" href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Return &amp; Exchange Policy</a>
+          <?php if ( has_nav_menu( 'information' ) ) {
+          	$johe_footer_filter = static function ($items, $args) {
+              if ("information" !== $args->theme_location) return $items;
+              return array_filter($items, static function ($item) {
+                  return !in_array(strtolower(trim(wp_strip_all_tags($item->title))), array("home","store"), true);
+              });
+          };
+          add_filter("wp_nav_menu_objects", $johe_footer_filter, 10, 2);
+          wp_nav_menu( array( 'theme_location' => 'information', 'container' => false, 'depth' => 1, 'menu_class' => 'johe-links', 'fallback_cb' => false ) );
+          remove_filter("wp_nav_menu_objects", $johe_footer_filter, 10);
+          } else { ?>
+          <a href="<?php echo esc_url( johe_link( 'privacy-policy' ) ); ?>">Privacy Policy</a>
+
+          <a href="<?php echo esc_url( johe_link( 'term-and-conditions' ) ); ?>">Terms & Conditions</a>
+          <a href="<?php echo esc_url( johe_link( 'shipping-policy' ) ); ?>">Shipping Policy</a>
+          <?php } ?>
+          </div>
+          <div class="footer-links">
+          <h2>About Us</h2>
+          <a href="<?php echo esc_url( johe_link( 'jewellery-care' ) ); ?>">Jewellery Care</a>
+          <a href="<?php echo esc_url( johe_link( 'contact' ) ); ?>">Contact Us</a>
+          </div>
+          <div class="footer-links">
+          <h2>Your JOHE</h2>
+          <a href="<?php echo esc_url( johe_link( 'my-account' ) ); ?>">My Account</a>
+          <a href="<?php echo esc_url( johe_link( 'order-tracking' ) ); ?>">Track Your Order</a>
+          <?php if ( johe_wishlist() ) : ?>
+          <a href="<?php echo esc_url( johe_link( 'wishlist' ) ); ?>">Wishlist</a>
+          <?php endif; ?>
+          <a href="<?php echo esc_url( johe_link( 'faq' ) ); ?>">FAQs</a>
+          <a href="<?php echo esc_url( johe_link( 'blog' ) ); ?>">The JOHE Journal</a>
+          </div>
+          </div>
+          OLDLINKS
+          cat > "$work/new-links.txt" <<'NEWLINKS'
+          <div class="footer-links">
+          <h2>Customer Care</h2>
+          <a href="<?php echo esc_url( johe_link( 'contact' ) ); ?>">Contact Us</a>
+          <a class="johe-return-policy-link" href="<?php echo esc_url( johe_link( 'refund-returns' ) ); ?>">Return &amp; Exchange Policy</a>
+          <a href="<?php echo esc_url( johe_link( 'jewellery-care' ) ); ?>">Jewellery Care</a>
+          <a href="<?php echo esc_url( johe_link( 'faq' ) ); ?>">FAQS</a>
+          </div>
+          <div class="footer-links">
+          <h2>Your Johe</h2>
+          <a href="<?php echo esc_url( johe_link( 'my-account' ) ); ?>">My Account</a>
+          <a href="<?php echo esc_url( johe_link( 'order-tracking' ) ); ?>">Track Your Order</a>
+          <?php if ( johe_wishlist() ) : ?>
+          <a href="<?php echo esc_url( johe_link( 'wishlist' ) ); ?>">Wishlist</a>
+          <?php endif; ?>
+          </div>
+          <div class="footer-links">
+          <h2>About Johe</h2>
+          <a href="<?php echo esc_url( johe_link( 'about-us' ) ); ?>">Our Story</a>
+          <a href="<?php echo esc_url( johe_link( 'blog' ) ); ?>">The Johé Journal</a>
+          </div>
+          </div>
+          NEWLINKS
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $dir=$argv[1];
+          $footer=file_get_contents($argv[2]);$purchase=file_get_contents($argv[3]);$single=file_get_contents($argv[4]);
+          $old=rtrim(file_get_contents($dir.'/old-links.txt'),"\r\n");
+          $new=rtrim(file_get_contents($dir.'/new-links.txt'),"\r\n");
+          if(substr_count($footer,$old)===1) $footer=str_replace($old,$new,$footer);
+          elseif(substr_count($footer,$new)!==1) throw new RuntimeException('Footer changed since inspection; stopped safely.');
+          $before=<<<'BEFORE'
+          <?php if ( ! $quick && 'size' === johe_group( $label ) ) : ?><button type="button" data-open="size">Size guidance</button><?php endif; ?>
+          BEFORE;
+          $after=<<<'AFTER'
+          <?php if ( ! $quick && 'size' === johe_group( $label ) && has_term( array( 'rings-men', 'rings-women' ), 'product_cat', $item->get_id() ) ) : ?><button type="button" data-open="size">Size guidance</button><?php endif; ?>
+          AFTER;
+          if(substr_count($purchase,$before)===1) $purchase=str_replace($before,$after,$purchase);
+          elseif(substr_count($purchase,$after)!==1) throw new RuntimeException('Product size guidance markup changed; stopped safely.');
+          $from='<?php $johe_ring = preg_match(';
+          $to='if ( $johe_ring ) : ?>';
+          $replacement=<<<'RING'
+          <?php $johe_ring = has_term( array( 'rings-men', 'rings-women' ), 'product_cat', $product->get_id() ); if ( $johe_ring ) : ?>
+          RING;
+          if(strpos($single,$replacement)===false){
+            $a=strpos($single,$from);$b=$a===false?false:strpos($single,$to,$a);
+            if($a===false||$b===false||$b-$a>1000||strpos(substr($single,$a,$b-$a),'get_the_terms')===false)throw new RuntimeException('Existing product size-guide rule not found.');
+            $single=substr_replace($single,$replacement,$a,$b-$a+strlen($to));
+          }
+          if(substr_count($single,$replacement)!==1)throw new RuntimeException('Unexpected ring guide condition.');
+          foreach(array('footer.php'=>$footer,'product.php'=>$purchase,'single-product.php'=>$single) as $name=>$value){
+           if(file_put_contents($dir.'/'.$name,$value)!==strlen($value))throw new RuntimeException('Incomplete write');
+          }
+          echo "Prepared exact footer groups and both ring-only Size Guide entry points.".PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$work" "$footer" "$purchase" "$single"
+          for f in footer.php product.php single-product.php; do php -l "$work/$f"; done
+          backup=$(mktemp -d "$HOME/johe-theme-backups/footer-ring-guide.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$footer" "$backup/footer.php"
+          cp -p "$purchase" "$backup/product.php"
+          cp -p "$single" "$backup/single-product.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+               cp -p "$backup/footer.php" "$footer"
+               cp -p "$backup/product.php" "$purchase"
+               cp -p "$backup/single-product.php" "$single"
+               echo "Original theme files restored."
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$footer" "$work/footer.php"
+          chmod --reference="$purchase" "$work/product.php"
+          chmod --reference="$single" "$work/single-product.php"
+          mv "$work/footer.php" "$footer"
+          mv "$work/product.php" "$purchase"
+          mv "$work/single-product.php" "$single"
+          for f in "$footer" "$purchase" "$single"; do php -l "$f"; done
+          grep -Fq '<h2>Customer Care</h2>' "$footer"
+          grep -Fq "has_term( array( 'rings-men', 'rings-women' ), 'product_cat', \$item->get_id() )" "$purchase"
+          grep -Fq "has_term( array( 'rings-men', 'rings-women' ), 'product_cat', \$product->get_id() )" "$single"
+          rollback=0
+          wp eval 'if(function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/?johe_footer_check=$(date +%s)" -o "$work/home.html"; then
+           php -r '$s=file_get_contents($argv[1]);preg_match("~<footer\\b[^>]*>.*?</footer>~s",$s,$m);$f=$m[0]??""; $a=strpos($f,"Customer Care");$b=strpos($f,"Your Johe");$c=strpos($f,"About Johe");echo "Live footer order: ".($a!==false&&$b!==false&&$c!==false&&$a<$b&&$b<$c?"confirmed":"not confirmed").PHP_EOL;' "$work/home.html"
+          fi
+          echo "Live JOHÉ footer and ring-only size guide deployed."
+          REMOTE
