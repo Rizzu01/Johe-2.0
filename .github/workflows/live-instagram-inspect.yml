@@ -1,0 +1,40 @@
+name: JOHE live Instagram integration inspection
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-instagram-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Inspect homepage template and configured Instagram feeds
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          test -f "$theme/front-page.php"
+          echo "HOME_TEMPLATE_BEGIN"
+          cat "$theme/front-page.php"
+          echo "HOME_TEMPLATE_END"
+          echo "PLUGIN STATUS"
+          wp plugin list --fields=name,status,version --format=csv | grep -iE 'instagram|smash' || true
+          wp eval 'global $wpdb; $table=$wpdb->prefix."sbi_feeds"; if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s",$wpdb->esc_like($table)))!==$table) {echo "No Instagram feeds table found.".PHP_EOL; return;} $columns=$wpdb->get_col("SHOW COLUMNS FROM `".$table."`"); echo "Feed table columns: ".implode(",",$columns).PHP_EOL; if (in_array("id",$columns,true)&&in_array("feed_name",$columns,true)) {foreach($wpdb->get_results("SELECT id,feed_name FROM `".$table."` ORDER BY id",ARRAY_A) as $f) echo "Feed ID: ".(int)$f["id"]." Name: ".sanitize_text_field($f["feed_name"]).PHP_EOL;} else if(in_array("id",$columns,true)){foreach($wpdb->get_col("SELECT id FROM `".$table."` ORDER BY id") as $id) echo "Feed ID: ".(int)$id.PHP_EOL;} echo "Instagram shortcode loaded in CLI: ".(shortcode_exists("instagram-feed")?"yes":"no").PHP_EOL;'
+          REMOTE
