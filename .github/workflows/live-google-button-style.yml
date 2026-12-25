@@ -1,0 +1,95 @@
+name: JOHE live Google button styling
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-google-button-style.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Apply JOHÉ styling to Nextend Google button
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          ssh-keyscan -T 30 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts
+          test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" = 'SHA256:sTLk/RmCqvjkBt1PkJICQ6bLEqkZ/MQP4U4UD7BA72Q'
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          plugin=wp-content/plugins/johe-customer-auth
+          a="$plugin/johe-customer-auth.php"
+          t="$plugin/form-account.php"
+          wp plugin is-active johe-customer-auth
+          wp plugin is-active nextend-facebook-connect
+          test -f "$a" && test ! -L "$a"
+          test "$(realpath "$a")" = "$(pwd -P)/$a"
+          grep -Fq 'JOHE_GOOGLE_SIGNIN_V1' "$a"
+          grep -Fq 'class="johe-google-option"' "$t"
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.google-button.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cp -p "$a" "$work/johe-customer-auth.php"
+          if ! grep -Fq 'JOHE_GOOGLE_BUTTON_THEME_V1' "$a"; then
+          cat >> "$work/johe-customer-auth.php" <<'STYLEPHP'
+
+           // JOHE_GOOGLE_BUTTON_THEME_V1 — visual styling only; preserve Nextend's real OAuth link and controls.
+          add_action('wp_enqueue_scripts',function(){
+              if (!function_exists('is_account_page') || !is_account_page()) return;
+              if (!wp_style_is('johe-google-signin','enqueued')) return;
+              $css=<<<'CSS'
+          .johe-google-option{gap:16px!important;margin-top:18px;width:100%;min-width:0}
+          .johe-google-option .johe-google-divider{font-size:11px;letter-spacing:.08em;color:#746a65}
+          .johe-google-option .nsl-container,.johe-google-option .nsl-container-buttons{width:100%!important;max-width:none!important;padding:0!important;margin:0!important}
+          .johe-google-option .nsl-container-buttons a[data-provider="google"]{display:block!important;width:100%!important;max-width:none!important;padding:0!important;margin:0!important;text-decoration:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:#1f1f1f!important}
+          .johe-google-option a[data-provider="google"] .nsl-button-google{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;max-width:none!important;min-height:50px!important;height:auto!important;padding:12px 43px!important;box-sizing:border-box!important;border:1px solid #747775!important;border-radius:0!important;background:#fff!important;color:#1f1f1f!important;box-shadow:none!important;font-family:"Google Sans",Roboto,Arial,sans-serif!important;font-size:14px!important;line-height:20px!important;font-weight:500!important;letter-spacing:normal!important;text-transform:none!important;transition:background-color .18s ease,border-color .18s ease}
+          .johe-google-option a[data-provider="google"] .nsl-button-google::before{content:"";position:absolute;left:15px;top:50%;transform:translateY(-50%);width:20px;height:20px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2018%2018%22%3E%3Cpath%20fill%3D%22%234285F4%22%20d%3D%22M17.64%209.205c0-.638-.057-1.252-.164-1.841H9v3.481h4.844c-.209%201.125-.843%202.079-1.796%202.716v2.259h2.909c1.702-1.568%202.683-3.874%202.683-6.615Z%22%2F%3E%3Cpath%20fill%3D%22%2334A853%22%20d%3D%22M9%2018c2.43%200%204.467-.806%205.956-2.18l-2.909-2.259c-.806.54-1.837.859-3.047.859-2.344%200-4.328-1.585-5.036-3.714H.957v2.332A9%209%200%200%200%209%2018Z%22%2F%3E%3Cpath%20fill%3D%22%23FBBC05%22%20d%3D%22M3.964%2010.706A5.41%205.41%200%200%201%203.682%209c0-.592.102-1.168.282-1.706V4.962H.957A9%209%200%200%200%200%209c0%201.452.348%202.827.957%204.038l3.007-2.332Z%22%2F%3E%3Cpath%20fill%3D%22%23EA4335%22%20d%3D%22M9%203.58c1.321%200%202.508.454%203.441%201.346l2.582-2.582C13.463.892%2011.426%200%209%200A9%209%200%200%200%20.957%204.962l3.007%202.332C4.672%205.165%206.656%203.58%209%203.58Z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;pointer-events:none}
+          .johe-google-option a[data-provider="google"] .nsl-button-google .nsl-button-svg-container,.johe-google-option a[data-provider="google"] .nsl-button-google>svg,.johe-google-option a[data-provider="google"] .nsl-button-google>img{display:none!important}
+          .johe-google-option a[data-provider="google"] .nsl-button-google .nsl-button-label-container,.johe-google-option a[data-provider="google"] .nsl-button-google>span{flex:0 1 auto!important;min-width:0!important;margin:0!important;padding:0!important;color:inherit!important;font:inherit!important;text-align:center!important;white-space:normal!important;text-transform:none!important;letter-spacing:normal!important}
+          .johe-google-option a[data-provider="google"] .nsl-button-google b,.johe-google-option a[data-provider="google"] .nsl-button-google strong{font-weight:500!important}
+          .johe-google-option a[data-provider="google"]:hover .nsl-button-google{background:#faf8f6!important;border-color:#5c281b!important}
+          .johe-google-option a[data-provider="google"]:focus-visible{outline:2px solid #5c281b!important;outline-offset:3px}
+          @media(max-width:480px){.johe-google-option a[data-provider="google"] .nsl-button-google{min-height:48px!important;padding:11px 40px!important}}
+          @media(prefers-reduced-motion:reduce){.johe-google-option a[data-provider="google"] .nsl-button-google{transition:none!important}}
+          CSS;
+              wp_add_inline_style('johe-google-signin',$css);
+          },120);
+
+          STYLEPHP
+          fi
+          php -l "$work/johe-customer-auth.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/google-button.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$a" "$backup/johe-customer-auth.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then
+              cp -p "$backup/johe-customer-auth.php" "$a"
+              echo "Original account plugin restored"
+            fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$a" "$work/johe-customer-auth.php"
+          mv "$work/johe-customer-auth.php" "$a"
+          wp eval 'if (!function_exists("johe_google_retail_user") || !has_filter("nsl_google_is_login_allowed") || !has_action("wp_ajax_nopriv_johe_auth_v2")) WP_CLI::error("Expected authentication hooks missing"); echo "Existing authentication hooks intact." . PHP_EOL;'
+          grep -Fq 'JOHE_GOOGLE_BUTTON_THEME_V1' "$a"
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          echo "JOHE visual Google button styling deployed to live site."
+          REMOTE
