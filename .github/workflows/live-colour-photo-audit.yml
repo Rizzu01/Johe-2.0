@@ -1,0 +1,168 @@
+name: JOHE live colour variation photo audit
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-colour-photo-audit.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Read-only audit of product colour and gallery photo assignments
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/audit.php" <<'AUDIT'
+          <?php
+          if(!function_exists('wc_get_products'))throw new RuntimeException('WooCommerce unavailable');
+          function johe_audit_images($value){
+              $ids=array();
+              if(is_array($value)){
+                  foreach($value as $v)$ids=array_merge($ids,johe_audit_images($v));
+              }elseif(is_int($value)||is_string($value)){
+                  $str=trim((string)$value);
+                  if(preg_match('/^\d+(?:\s*,\s*\d+)*$/D',$str)){
+                      foreach(explode(',',$str) as $candidate){
+                          $id=absint($candidate);
+                          if($id && wp_attachment_is_image($id))$ids[]=$id;
+                      }
+                  }elseif(str_starts_with($str,'[')){
+                      $json=json_decode($str,true);
+                      if(is_array($json))$ids=array_merge($ids,johe_audit_images($json));
+                  }
+              }
+              return array_values(array_unique($ids));
+          }
+          function johe_audit_gallery_meta($id){
+              $out=array();
+              foreach(get_post_meta($id) as $key=>$values){
+                  if(!preg_match('/gallery|additional.*imag|variation.*imag|imag.*variation/i',$key)||$key==='_product_image_gallery')continue;
+                  $ids=array();
+                  foreach($values as $v)$ids=array_merge($ids,johe_audit_images(maybe_unserialize($v)));
+                  $ids=array_values(array_unique($ids));
+                  if($ids)$out[$key]=$ids;
+              }
+              return $out;
+          }
+          $plugins=array_values(array_filter((array)get_option('active_plugins'),static function($p){return (bool)preg_match('/variat|gallery|swatch|image/i',$p);}));
+          echo 'RELEVANT_PLUGINS '.wp_json_encode($plugins).PHP_EOL;
+          $ids=wc_get_products(array('type'=>'variable','status'=>'publish','limit'=>-1,'return'=>'ids'));
+          $summary=array('visible_variable_products'=>0,'multi_colour_products'=>0,'advertised_colours'=>0,'colours_with_own_image'=>0,'colours_with_distinct_assigned_image'=>0,'colours_with_two_distinct_assigned_images'=>0,'products_all_colours_distinct'=>0,'products_all_colours_two_distinct'=>0,'products_some_colours_missing_distinct'=>0,'products_no_distinct_colour_images'=>0,'products_with_parent_gallery'=>0,'products_with_unassigned_parent_images'=>0,'products_with_variation_gallery_metadata'=>0);
+          $metaKeys=array();
+          foreach($ids as $id){
+              $p=wc_get_product($id);
+              if(!$p||'hidden'===$p->get_catalog_visibility()||get_post_field('post_password',$id))continue;
+              $summary['visible_variable_products']++;
+              $colourAttr=null;$options=array();
+              foreach($p->get_attributes() as $name=>$attr){
+                  if(!$attr->get_variation() || !preg_match('/colou?r/i',wc_attribute_label($name,$p)))continue;
+                  $colourAttr=$name;
+                  foreach(johe_options($attr) as $v=>$label)$options[sanitize_title($v)]=$label;
+                  break;
+              }
+              if(!$colourAttr||count($options)<2)continue;
+              $summary['multi_colour_products']++;
+              $parentImage=$p->get_image_id('edit');
+              $parentGallery=array_values(array_filter(array_unique(array_map('absint',$p->get_gallery_image_ids('edit'))),'wp_attachment_is_image'));
+              if($parentGallery)$summary['products_with_parent_gallery']++;
+              $colours=array();
+              foreach($options as $key=>$label)$colours[$key]=array('label'=>$label,'active_variations'=>0,'in_stock_variations'=>0,'primary'=>array(),'extra'=>array(),'wildcard'=>0);
+              $galleryMetaFound=false;
+              $parentMeta=johe_audit_gallery_meta($id);
+              foreach($parentMeta as $k=>$unused)$metaKeys['parent:'.$k]=true;
+              foreach($p->get_children() as $vid){
+                  $v=wc_get_product($vid);
+                  if(!$v||'publish'!==$v->get_status()||''===$v->get_price())continue;
+                  $attrs=$v->get_attributes();
+                  $raw=$attrs[$colourAttr]??'';
+                  $key=sanitize_title($raw);
+                  $keys=$raw===''?array_keys($colours):array($key);
+                  $image=absint($v->get_image_id('edit'));
+                  $image=$image && wp_attachment_is_image($image)?$image:0;
+                  $meta=johe_audit_gallery_meta($vid);
+                  $extra=array();
+                  foreach($meta as $k=>$value){$metaKeys['variation:'.$k]=true;$extra=array_merge($extra,$value);}
+                  if($extra)$galleryMetaFound=true;
+                  foreach($keys as $k){
+                      if(!isset($colours[$k]))continue;
+                      $colours[$k]['active_variations']++;
+                      if($v->is_in_stock())$colours[$k]['in_stock_variations']++;
+                      if($raw==='')$colours[$k]['wildcard']++;
+                      if($image)$colours[$k]['primary'][]=$image;
+                      $colours[$k]['extra']=array_merge($colours[$k]['extra'],$extra);
+                  }
+              }
+              if($galleryMetaFound)$summary['products_with_variation_gallery_metadata']++;
+              $allAssigned=array();$distinctCount=0;$twoCount=0;
+              foreach($colours as &$c){
+                  $c['primary']=array_values(array_unique($c['primary']));
+                  $c['extra']=array_values(array_unique($c['extra']));
+                  $c['assigned']=array_values(array_unique(array_merge($c['primary'],$c['extra'])));
+                  $allAssigned=array_merge($allAssigned,$c['assigned']);
+              }
+              unset($c);
+              foreach($colours as $key=>&$c){
+                  $others=array();
+                  foreach($colours as $k=>$other)if($k!==$key)$others=array_merge($others,$other['assigned']);
+                  $c['distinct']=array_values(array_diff($c['assigned'],$others));
+                  $summary['advertised_colours']++;
+                  if($c['assigned'])$summary['colours_with_own_image']++;
+                  if($c['distinct']){$distinctCount++;$summary['colours_with_distinct_assigned_image']++;}
+                  if(count($c['distinct'])>=2){$twoCount++;$summary['colours_with_two_distinct_assigned_images']++;}
+              }
+              unset($c);
+              if($distinctCount===count($colours))$summary['products_all_colours_distinct']++;
+              elseif($distinctCount===0)$summary['products_no_distinct_colour_images']++;
+              else $summary['products_some_colours_missing_distinct']++;
+              if($twoCount===count($colours))$summary['products_all_colours_two_distinct']++;
+              $parentUnassigned=array_values(array_diff(array_unique(array_filter(array_merge(array($parentImage),$parentGallery))),$allAssigned));
+              if($parentUnassigned)$summary['products_with_unassigned_parent_images']++;
+              $cdata=array();
+              foreach($colours as $c)$cdata[]=array('colour'=>$c['label'],'active_variations'=>$c['active_variations'],'in_stock_variations'=>$c['in_stock_variations'],'primary'=>$c['primary'],'extra'=>$c['extra'],'distinct'=>$c['distinct']);
+              $galleryNames=array();
+              foreach($parentUnassigned as $img)$galleryNames[]=basename((string)get_attached_file($img));
+              echo 'PRODUCT '.wp_json_encode(array('id'=>$id,'name'=>$p->get_name(),'slug'=>$p->get_slug(),'parent_gallery_count'=>count($parentGallery),'parent_unassigned_count'=>count($parentUnassigned),'parent_unassigned_files'=>$galleryNames,'colour_options'=>$cdata,'all_colours_distinct'=>$distinctCount===count($colours),'all_colours_two_distinct'=>$twoCount===count($colours))).PHP_EOL;
+          }
+          echo 'META_KEYS '.wp_json_encode(array_keys($metaKeys)).PHP_EOL;
+          echo 'SUMMARY '.wp_json_encode($summary).PHP_EOL;
+          AUDIT
+          php -l "$work/audit.php"
+          wp eval-file "$work/audit.php"
+          echo "Read-only live catalogue photo assignment audit complete; no store data or theme changes made."
+          REMOTE
