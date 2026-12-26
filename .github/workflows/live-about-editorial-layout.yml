@@ -1,0 +1,317 @@
+name: JOHE live About Us editorial layout
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-about-editorial-layout.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Refine About Us layout and founder portrait
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          home="$theme/front-page.php"
+          about="$theme/templates/about-us.php"
+          css="$theme/assets/store.css"
+          for f in "$home" "$about" "$css"; do
+            test -f "$f" && test ! -L "$f"
+            test "$(realpath "$f")" = "$(pwd -P)/$f"
+          done
+          wp eval 'if(!wp_attachment_is_image(73411) || !wp_get_attachment_image_url(73411,"large")) WP_CLI::error("Founder image unavailable"); echo "Approved founder attachment verified.".PHP_EOL;'
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.about-editorial.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/old-about.php" <<'OLDABOUT'
+          <?php
+          /**
+           * Template Name: JOHÉ About Us
+           * Template Post Type: page
+           */
+          defined( 'ABSPATH' ) || exit;
+          get_header();
+          while ( have_posts() ) :
+          	the_post();
+          	if ( post_password_required() ) {
+          		echo get_the_password_form();
+          		continue;
+          	}
+          	johe_page_heading( 'About Us', 'Our Story', '', 'About Us' );
+          	?>
+          	<section class="bound johe-about">
+          		<div class="about-split">
+          			<img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-pendant.webp' ) ); ?>" alt="A silver pendant in a pool of natural light" fetchpriority="high">
+          			<div class="prose">
+          				<p>Johé began with a simple thought — jewellery should reflect who you are, not who you are expected to be.</p>
+          				<p>In a world where jewellery is often defined by traditional aesthetics, gender and occasions, we wanted to offer a different perspective. One that celebrates contemporary design, the understated beauty of silver and the freedom to express yourself.</p>
+          				<p>We also recognised that while women had an abundance of jewellery choices, distinctive and contemporary styles for men remained limited. Jewellery has historically been an expression of identity for both men and women, and we believe it should continue to be.</p>
+          				<p>Crafted in 925 sterling silver, Johé brings together styles for both women and men — from understated everyday pieces to bold statements of individuality.</p>
+          				<p>Because jewellery is not about fitting into a particular style. It is about finding the one that feels like you.</p>
+          			</div>
+          		</div>
+          		<div class="content-narrow prose">
+          			<h2>Behind the Name</h2>
+          			<p><em>Rooted in Jaipur. Reimagined for today.</em></p>
+          			<p>The name Johé brings together two influences. <em>Jo</em>, derived from <em>Johari</em>, pays homage to Jaipur's rich association with jewellery, while the accented <em>Hé</em> introduces a modern and distinctive touch.</p>
+          			<p>While Jaipur is celebrated for its traditional jewellery and heritage craftsmanship, Johé represents a contemporary perspective emerging from the very same city.</p>
+          			<p>Our name reflects where we come from, while embracing the possibilities of what jewellery can be today.</p>
+          			<h2>Meet the Founder</h2>
+          			<p><em>Muskan Modi — Founder of Johé</em></p>
+          			<p>Creativity has always been an integral part of Muskan's life. Having pursued music since her school years and spent several years studying it in Mumbai, her journey in the arts has shaped her understanding of individuality, expression and confidence.</p>
+          			<p>Coming from Jaipur, a city synonymous with jewellery, her interest in the industry grew through her own experiences as a consumer. She often found herself searching for contemporary silver jewellery that offered both quality and character, particularly pieces that celebrated the natural silver-toned aesthetic.</p>
+          			<p>What began as a personal observation gradually evolved into the vision behind Johé.</p>
+          			<p>Having spent years in the artistic field, Muskan understands the confidence that comes from expressing yourself authentically. She believes that what we wear should inspire that same feeling — the confidence to embrace our individuality, make our own choices and feel comfortable being ourselves.</p>
+          			<p>For her, jewellery, much like music, is a form of expression. It is not merely an accessory, but a reflection of personality, emotion and identity.</p>
+          			<p>Through Johé, she aspires to create a space where everyone can discover jewellery that resonates with who they are.</p>
+          			<p><em>The feeling I want — Johé.</em></p>
+          		</div>
+          	</section>
+          <?php endwhile; get_footer(); ?>
+          OLDABOUT
+          cat > "$work/about-us.php" <<'NEWABOUT'
+          <?php
+          /**
+           * Template Name: JOHÉ About Us
+           * Template Post Type: page
+           */
+          defined( 'ABSPATH' ) || exit;
+          get_header();
+          while ( have_posts() ) :
+          	the_post();
+          	if ( post_password_required() ) {
+          		echo get_the_password_form();
+          		continue;
+          	}
+          	?>
+          	<div class="johe-about-page">
+          		<?php johe_page_heading( 'About Us', 'Our Story', '', 'About Us' ); ?>
+          		<div class="bound johe-about johe-about-editorial">
+          			<section class="johe-about-intro" aria-label="Our Story">
+          				<figure class="johe-about-photo johe-about-intro-photo">
+          					<img src="<?php echo esc_url( get_theme_file_uri( 'assets/edit-pendant.webp' ) ); ?>" alt="A silver pendant in a pool of natural light" fetchpriority="high">
+          				</figure>
+          				<div class="johe-about-copy">
+          					<p class="johe-about-lead">Johé began with a simple thought — jewellery should reflect who you are, not who you are expected to be.</p>
+          					<p>In a world where jewellery is often defined by traditional aesthetics, gender and occasions, we wanted to offer a different perspective. One that celebrates contemporary design, the understated beauty of silver and the freedom to express yourself.</p>
+          					<p>We also recognised that while women had an abundance of jewellery choices, distinctive and contemporary styles for men remained limited. Jewellery has historically been an expression of identity for both men and women, and we believe it should continue to be.</p>
+          					<p>Crafted in 925 sterling silver, Johé brings together styles for both women and men — from understated everyday pieces to bold statements of individuality.</p>
+          					<p>Because jewellery is not about fitting into a particular style. It is about finding the one that feels like you.</p>
+          				</div>
+          			</section>
+          			<section class="johe-about-name" aria-labelledby="johe-about-name-title">
+          				<div class="johe-about-heading">
+          					<h2 id="johe-about-name-title">Behind the Name</h2>
+          					<p class="johe-about-subtitle"><em>Rooted in Jaipur. Reimagined for today.</em></p>
+          				</div>
+          				<div class="johe-about-copy">
+          					<p>The name Johé brings together two influences. <em>Jo</em>, derived from <em>Johari</em>, pays homage to Jaipur's rich association with jewellery, while the accented <em>Hé</em> introduces a modern and distinctive touch.</p>
+          					<p>While Jaipur is celebrated for its traditional jewellery and heritage craftsmanship, Johé represents a contemporary perspective emerging from the very same city.</p>
+          					<p>Our name reflects where we come from, while embracing the possibilities of what jewellery can be today.</p>
+          				</div>
+          			</section>
+          			<section class="johe-about-founder" aria-labelledby="johe-about-founder-title">
+          				<div class="johe-about-heading">
+          					<h2 id="johe-about-founder-title">Meet the Founder</h2>
+          					<p class="johe-about-subtitle"><em>Muskan Modi — Founder of Johé</em></p>
+          				</div>
+          				<figure class="johe-about-photo johe-about-founder-photo">
+          					<?php echo wp_get_attachment_image( 73411, 'large', false, array( 'alt' => 'Muskan Modi, Founder of Johé', 'loading' => 'lazy' ) ); ?>
+          				</figure>
+          				<div class="johe-about-copy">
+          					<p>Creativity has always been an integral part of Muskan's life. Having pursued music since her school years and spent several years studying it in Mumbai, her journey in the arts has shaped her understanding of individuality, expression and confidence.</p>
+          					<p>Coming from Jaipur, a city synonymous with jewellery, her interest in the industry grew through her own experiences as a consumer. She often found herself searching for contemporary silver jewellery that offered both quality and character, particularly pieces that celebrated the natural silver-toned aesthetic.</p>
+          					<p>What began as a personal observation gradually evolved into the vision behind Johé.</p>
+          					<p>Having spent years in the artistic field, Muskan understands the confidence that comes from expressing yourself authentically. She believes that what we wear should inspire that same feeling — the confidence to embrace our individuality, make our own choices and feel comfortable being ourselves.</p>
+          					<p>For her, jewellery, much like music, is a form of expression. It is not merely an accessory, but a reflection of personality, emotion and identity.</p>
+          					<p>Through Johé, she aspires to create a space where everyone can discover jewellery that resonates with who they are.</p>
+          					<p class="johe-about-signature"><em>The feeling I want — Johé.</em></p>
+          				</div>
+          			</section>
+          		</div>
+          	</div>
+          <?php endwhile; get_footer(); ?>
+          NEWABOUT
+          cat > "$work/old-home.txt" <<'OLDHOME'
+          <section class="editorial">
+          <?php echo wp_get_attachment_image( 73411, 'full', false, array( 'alt' => 'Muskan Modi, Founder of Johé', 'loading' => 'lazy' ) ); ?>
+          OLDHOME
+          cat > "$work/new-home.txt" <<'NEWHOME'
+          <section class="editorial johe-founder-home">
+          <figure class="johe-founder-home-media">
+          <?php echo wp_get_attachment_image( 73411, 'full', false, array( 'alt' => 'Muskan Modi, Founder of Johé', 'loading' => 'lazy' ) ); ?>
+          </figure>
+          NEWHOME
+          cat > "$work/layout.css" <<'CSS'
+          /* johe-about-editorial-v1 — scoped About Us and founder portrait refinement */
+          #main .johe-about-page .page-title { padding: 28px 0 38px; }
+          #main .johe-about-page .page-title h1 { font-size: clamp(48px,5.3vw,74px); line-height: 1.06; }
+          #main .johe-about-editorial { max-width: 1240px; padding-bottom: clamp(44px,5.4vw,80px); }
+          #main .johe-about-editorial :is(.johe-about-intro,.johe-about-name,.johe-about-founder) {
+            display: grid; grid-template-columns: minmax(0,.86fr) minmax(0,1.14fr);
+            column-gap: clamp(28px,4.5vw,68px); min-width: 0;
+          }
+          #main .johe-about-intro { align-items: center; }
+          #main .johe-about-editorial :is(.johe-about-name,.johe-about-founder) {
+            border-top: 1px solid var(--line,#e8e0db);
+            margin-top: clamp(28px,3.8vw,56px); padding-top: clamp(25px,3vw,42px);
+            align-items: start;
+          }
+          #main .johe-about-founder { grid-template-areas: "portrait heading" "portrait copy"; grid-template-rows: auto 1fr; row-gap: 17px; }
+          #main .johe-about-founder .johe-about-photo { grid-area: portrait; }
+          #main .johe-about-founder .johe-about-heading { grid-area: heading; }
+          #main .johe-about-founder .johe-about-copy { grid-area: copy; }
+          #main .johe-about-editorial .johe-about-photo {
+            margin: 0; min-width: 0; width: 100%; position: relative; overflow: hidden;
+            background: #f5eee9; aspect-ratio: 1 / 1.08; align-self: start;
+          }
+          #main .johe-about-editorial .johe-about-photo img {
+            display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+            max-width: none; max-height: none; object-fit: cover;
+          }
+          #main .johe-about-editorial .johe-about-founder-photo { aspect-ratio: 4 / 5; }
+          #main .johe-about-editorial .johe-about-founder-photo img {
+            object-position: 50% 36%; transform: scale(1.10); transform-origin: 50% 36%;
+          }
+          #main .johe-about-editorial .johe-about-copy { min-width: 0; color: #4f4946; font: 400 16px/1.72 var(--sans,Arial,sans-serif); }
+          #main .johe-about-editorial .johe-about-copy p {
+            color: inherit; font: inherit; margin: 0 0 16px; overflow-wrap: break-word;
+          }
+          #main .johe-about-editorial .johe-about-copy p:last-child { margin-bottom: 0; }
+          #main .johe-about-editorial .johe-about-copy .johe-about-lead { font-size: 17px; line-height: 1.65; color: var(--ink,#17120f); font-weight: 500; }
+          #main .johe-about-editorial .johe-about-heading h2 {
+            font-family: var(--serif,Georgia,serif); font-size: clamp(31px,3.2vw,43px);
+            font-weight: 400; line-height: 1.15; letter-spacing: -.025em; margin: 0 0 10px;
+          }
+          #main .johe-about-editorial .johe-about-subtitle {
+            font: 400 16px/1.55 var(--sans,Arial,sans-serif); color: var(--brand,#5e2316); margin: 0;
+          }
+          #main .johe-about-editorial .johe-about-signature { color: var(--brand,#5e2316); margin-top: 22px; font-size: 17px; }
+          .editorial.johe-founder-home .johe-founder-home-media {
+            display: block; width: 100%; min-width: 0; height: clamp(520px,42vw,650px);
+            margin: 0; position: relative; overflow: hidden; background: #f5eee9;
+          }
+          .editorial.johe-founder-home .johe-founder-home-media img {
+            display: block; position: absolute; inset: 0; width: 100%; height: 100%; max-width: none;
+            max-height: none; object-fit: cover; object-position: 50% 36%; transform: scale(1.10); transform-origin: 50% 36%;
+          }
+          @media (max-width: 760px) {
+            #main .johe-about-page .page-title { padding: 17px 0 22px; }
+            #main .johe-about-page .page-title .eyebrow { margin-bottom: 10px; }
+            #main .johe-about-page .page-title h1 { font-size: clamp(38px,10vw,46px); }
+            #main .johe-about-editorial { padding-bottom: 34px; }
+            #main .johe-about-editorial :is(.johe-about-intro,.johe-about-name,.johe-about-founder) {
+              grid-template-columns: minmax(0,1fr); gap: 19px; align-items: start;
+            }
+            #main .johe-about-editorial :is(.johe-about-name,.johe-about-founder) {
+              margin-top: 22px; padding-top: 20px;
+            }
+            #main .johe-about-editorial .johe-about-intro-photo { aspect-ratio: 1 / 1; }
+            #main .johe-about-founder { grid-template-areas: "heading" "portrait" "copy"; grid-template-rows: auto; }
+            #main .johe-about-editorial .johe-about-founder-photo { aspect-ratio: 4 / 4.35; }
+            #main .johe-about-editorial .johe-about-copy { font-size: 15px; line-height: 1.7; }
+            #main .johe-about-editorial .johe-about-copy p { margin-bottom: 13px; }
+            #main .johe-about-editorial .johe-about-copy p:last-child { margin-bottom: 0; }
+            #main .johe-about-editorial .johe-about-copy .johe-about-lead { font-size: 16px; line-height: 1.65; }
+            #main .johe-about-editorial .johe-about-heading h2 { font-size: 30px; margin-bottom: 7px; }
+            #main .johe-about-editorial .johe-about-subtitle { font-size: 15px; line-height: 1.5; }
+            #main .johe-about-editorial .johe-about-signature { font-size: 16px; margin-top: 16px; }
+            .editorial.johe-founder-home .johe-founder-home-media { height: 390px; max-height: none; }
+          }
+          @media (max-width: 380px) {
+            .editorial.johe-founder-home .johe-founder-home-media { height: 340px; }
+          }
+          /* /johe-about-editorial-v1 */
+          CSS
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $dir=$argv[1];$home=file_get_contents($argv[2]);$about=file_get_contents($argv[3]);$css=file_get_contents($argv[4]);
+          $oldAbout=rtrim(file_get_contents($dir.'/old-about.php'),"\r\n");
+          $newAbout=rtrim(file_get_contents($dir.'/about-us.php'),"\r\n");
+          if(!in_array(rtrim($about,"\r\n"),array($oldAbout,$newAbout),true))throw new RuntimeException('Approved About Us template changed; no files overwritten.');
+          preg_match_all('~<p(?:\s+[^>]*)?>(.*?)</p>~s',$oldAbout,$oldP);
+          preg_match_all('~<p(?:\s+[^>]*)?>(.*?)</p>~s',$newAbout,$newP);
+          if($oldP[1]!==$newP[1])throw new RuntimeException('Approved story paragraph text changed.');
+          $oldHome=rtrim(file_get_contents($dir.'/old-home.txt'),"\r\n");
+          $newHome=rtrim(file_get_contents($dir.'/new-home.txt'),"\r\n");
+          if(substr_count($home,$oldHome)===1)$home=str_replace($oldHome,$newHome,$home);
+          elseif(substr_count($home,$newHome)!==1)throw new RuntimeException('Homepage founder section changed; no files overwritten.');
+          $layout=trim(file_get_contents($dir.'/layout.css'));
+          if(strpos($css,'/* johe-about-editorial-v1')===false)$css=rtrim($css)."\n\n".$layout."\n";
+          elseif(substr_count($css,$layout)!==1)throw new RuntimeException('Previous layout block differs; no files overwritten.');
+          foreach(array('front-page.php'=>$home,'store.css'=>$css) as $name=>$data){
+              if(file_put_contents($dir.'/'.$name,$data)!==strlen($data))throw new RuntimeException('Incomplete staged file write.');
+          }
+          echo 'Verified all 17 approved story paragraphs unchanged; prepared only scoped layout and founder image changes.'.PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$work" "$home" "$about" "$css"
+          php -l "$work/about-us.php"
+          php -l "$work/front-page.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/about-editorial.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$home" "$backup/front-page.php"
+          cp -p "$about" "$backup/about-us.php"
+          cp -p "$css" "$backup/store.css"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then cp -p "$backup/front-page.php" "$home"; cp -p "$backup/about-us.php" "$about"; cp -p "$backup/store.css" "$css"; echo "Original files restored."; fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$home" "$work/front-page.php"
+          chmod --reference="$about" "$work/about-us.php"
+          chmod --reference="$css" "$work/store.css"
+          mv "$work/front-page.php" "$home"
+          mv "$work/about-us.php" "$about"
+          mv "$work/store.css" "$css"
+          php -l "$home"
+          php -l "$about"
+          grep -Fq 'johe-about-editorial' "$about"
+          grep -Fq 'johe-founder-home-media' "$home"
+          grep -Fq 'johe-instagram-compact' "$home"
+          grep -Fq '/* johe-about-editorial-v1' "$css"
+          rollback=0
+          wp eval 'if(function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/about-us/?johe_about_check=$(date +%s)" -o "$work/about.html" && curl -fsSL --max-time 25 "https://johe.in/?johe_about_check=$(date +%s)" -o "$work/home.html"; then
+            php -r '$a=file_get_contents($argv[1]);$h=file_get_contents($argv[2]);echo "Live About layout: ".(strpos($a,"johe-about-editorial")!==false && strpos($a,"johe-about-founder-photo")!==false && strpos($a,"Behind the Name")!==false?"confirmed":"not confirmed").PHP_EOL;echo "Live homepage founder crop wrapper: ".(strpos($h,"johe-founder-home-media")!==false?"confirmed":"not confirmed").PHP_EOL;echo "Existing Instagram carousel: ".(strpos($h,"johe-instagram-compact")!==false?"preserved":"not confirmed").PHP_EOL;' "$work/about.html" "$work/home.html"
+          fi
+          echo "Live About Us layout deployed with responsive typography, tighter spacing, and cropped founder portrait."
+          REMOTE
