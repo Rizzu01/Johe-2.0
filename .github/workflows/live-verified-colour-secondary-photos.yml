@@ -1,0 +1,125 @@
+name: JOHE live verified colour gallery secondary photos
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-verified-colour-secondary-photos.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Install verified extra photos in live product colour galleries
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          product=wp-content/themes/johe-theme/inc/product.php
+          test -f "$product" && test ! -L "$product"
+          test "$(realpath "$product")" = "$(pwd -P)/$product"
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.colour-extra.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/block.txt" <<'BLOCK'
+          	// johe-colour-secondary-photos-v1: visually checked photos from existing product-linked media.
+          	$verified_gallery = json_decode( '{"70492":{"Pink":[{"id":70496,"file":"DSC_1488__JH-BRC-011.jpg"}],"Blue":[{"id":70498,"file":"DSC_1497__JH-BRC-011.jpg"}]},"70592":{"Baby Pink":[{"id":70601,"file":"DSC_1239__JH-RNG-012b.jpg"}],"Green":[{"id":70602,"file":"DSC_1257__JH-RNG-012a.jpg"},{"id":70603,"file":"DSC_1256__JH-RNG-012a.jpg"}],"Magenta":[{"id":70604,"file":"DSC_1270__JH-RNG-012c.jpg"}]},"70633":{"Rose Gold":[{"id":70644,"file":"DSC_1349__JH-RNG-3132-scaled.jpg"}],"Gold":[{"id":70642,"file":"DSC_1347__JH-RNG-3132-scaled.jpg"},{"id":70641,"file":"DSC_1346__JH-RNG-3132-scaled.jpg"}]},"71283":{"Pink":[{"id":71285,"file":"DSC_1237__JH-RNG-008-240kb.jpg"},{"id":71284,"file":"DSC_1236__JH-RNG-008-240kb.jpg"}],"Green":[{"id":71286,"file":"DSC_1359__JH-RNG-008-240kb.jpg"}]},"71293":{"Pink":[{"id":71294,"file":"DSC_1262__JH-RNG-009-240kb.jpg"},{"id":71295,"file":"DSC_1263__JH-RNG-009-240kb.jpg"}],"White":[{"id":71297,"file":"DSC_1305__JH-RNG-009-240kb.jpg"}]},"71309":{"Pink":[{"id":71313,"file":"DSC_1260__JH-RNG-011a-240kb.jpg"},{"id":71312,"file":"DSC_1259__JH-RNG011a-240kb.jpg"}],"Blue":[{"id":71310,"file":"DSC_1277__JH-RNG-011b-240kb.jpg"}]},"71335":{"Green":[{"id":72000,"file":"DSC_4134__JH-RNG-015b-235kb.jpg"}],"Pink":[{"id":72003,"file":"DSC_4137__JH-RNG-015c-235kb.jpg"}],"White":[{"id":72006,"file":"DSC_4140__JH-RNG-015a-235kb.jpg"}],"Blue":[{"id":71997,"file":"DSC_4131__JH-RNG-015d-235kb.jpg"}]},"71356":{"Pink":[{"id":71361,"file":"DSC_1252__JH-RNG-017-240kb.jpg"}],"White":[{"id":71800,"file":"DSC_1224__JH-RNG-017-230kb.jpg"}],"Blue":[{"id":71364,"file":"DSC_1284__JH-RNG-017-240kb.jpg"}]},"71440":{"Pink":[{"id":71449,"file":"DSC_1554__JH-PD-006-2-230kb.jpg"}],"Turquoise":[{"id":71448,"file":"DSC_1546__JH-PD-007-230kb.jpg"},{"id":71447,"file":"DSC_1546__JH-PD-007-2-230kb.jpg"}],"Dark Blue":[{"id":71445,"file":"DSC_1544__JH-PD-008-2-230kb.jpg"}]},"71458":{"Sky Blue":[{"id":71476,"file":"Untitled-1600-x-1600-p-230kb.jpg"}],"Pink":[{"id":71952,"file":"DSC_1571__JH-PD-009-235kb.jpg"},{"id":71953,"file":"DSC_1809__JH-PD-009-235kb.jpg"}]},"71462":{"White":[{"id":71471,"file":"DSC_1574__JH-PD-016-2-230kb.jpg"}],"Turquoise":[{"id":71469,"file":"DSC_1565__JH-PD-017-2-230kb.jpg"}]},"71540":{"Pink":[{"id":71542,"file":"DSC_1118__JH-ER-012-230kb.jpg"}],"Green":[{"id":71545,"file":"DSC_1087__JH-ER-012-230kb.jpg"},{"id":71546,"file":"DSC_1088__JH-ER-012-230kb.jpg"}],"White":[{"id":71541,"file":"DSC_1117__JH-ER-012-230kb.jpg"}],"Blue":[{"id":71549,"file":"DSC_1115__JH-ER-012-230kb.jpg"}]},"71558":{"Blue":[{"id":71559,"file":"DSC_1152__JH-ER-015-230kb.jpg"}],"Pink":[{"id":71563,"file":"DSC_1158__JH-ER-015-230kb.jpg"}],"Green":[{"id":72075,"file":"DSC_1124__JH-ER-015-235kb.jpg"}]},"71574":{"Green":[{"id":71566,"file":"DSC_1121__JH-ER-016-230kb.jpg"}]},"71579":{"Blue":[{"id":71589,"file":"DSC_1103__JH-ER-017-230kb.jpg"},{"id":71590,"file":"DSC_1104__JH-ER-017-230kb.jpg"}],"Pink":[{"id":71581,"file":"DSC_1113__JH-ER-017-230kb.jpg"}],"Green":[{"id":71588,"file":"DSC_1100__JH-ER-017-230kb.jpg"}],"White":[{"id":71586,"file":"DSC_1092__JH-ER-017-230kb.jpg"}]},"71598":{"Navy Blue":[{"id":71601,"file":"DSC_1425_JH-BRC-001-230kb.jpg"}],"Pink":[{"id":71607,"file":"DSC_1485__JH-BRC-002-230kb.jpg"}],"Mint Green":[{"id":71603,"file":"DSC_1480__JH-BRC-003-230kb.jpg"}],"Sky Blue":[{"id":71605,"file":"DSC_1481__JH-BRC-004-230kb.jpg"}],"White":[{"id":71600,"file":"DSC_1499__JH-BRC-005-230kb.jpg"}]},"71634":{"Pink Blue":[{"id":71624,"file":"DSC_1479__JH-BRC-010-230kb.jpg"}]},"71679":{"Silver":[{"id":71670,"file":"DSC_1399__JH-BRC-032-230kb.jpg"}]},"71683":{"Rose Gold":[{"id":71663,"file":"DSC_1422_JH-BRC-033-230kb.jpg"}]},"71782":{"Gold":[{"id":71791,"file":"DSC_4187__JH-PD-012-230kb.jpg"}],"Rose Gold":[{"id":71789,"file":"DSC_4184__JH-PD-013-230kb.jpg"}],"Silver":[{"id":71787,"file":"DSC_4182__JH-PD-014-230kb.jpg"}]},"72070":{"Gold":[{"id":72701,"file":"DSC_4653__JH-RNG-048-240kb.jpg"}],"Rose Gold":[{"id":72699,"file":"DSC1182-240kb.jpg"}]},"72185":{"Silver":[{"id":72188,"file":"DSC_4879-235kb.jpg"},{"id":72189,"file":"DSC_4881-235kb.jpg"}],"Dual Tone":[{"id":72192,"file":"DSC_4878-235kb.jpg"}]},"72257":{"Green":[{"id":73204,"file":"WhatsApp-Image-2026-10-26-at-6.11.42-PM-240kb.jpeg"}],"Pink":[{"id":72264,"file":"DSC_4802-235kb.jpg"}]},"72271":{"White":[{"id":72276,"file":"DSC_4827-235kb.jpg"}],"Green":[{"id":72274,"file":"DSC_4792-235kb.jpg"},{"id":72275,"file":"DSC_4817-235kb.jpg"}]},"72288":{"Pink":[{"id":72297,"file":"DSC_4830-235kb.jpg"},{"id":72298,"file":"DSC_4831-235kb.jpg"}],"White":[{"id":72296,"file":"DSC_4846-235kb.jpg"}]},"72351":{"Silver":[{"id":72355,"file":"DSC7670-240kb.jpg"}],"Rose Gold":[{"id":72357,"file":"DSC7672-240kb.jpg"}]},"72359":{"Lavender":[{"id":72397,"file":"DSC7329-240kb.jpg"}],"Black":[{"id":72398,"file":"DSC7333-240kb.jpg"}],"White":[{"id":72401,"file":"DSC7338-240kb.jpg"}],"Dark Blue":[{"id":72399,"file":"DSC7335-240kb.jpg"}],"Sky Blue":[{"id":72396,"file":"DSC7328-240kb.jpg"}],"Blush Pink":[{"id":72402,"file":"DSC7343-240kb.jpg"}],"Emerald Green":[{"id":72400,"file":"DSC7336-240kb.jpg"}],"Orange":[{"id":72403,"file":"DSC7345-240kb.jpg"}]},"72423":{"Gold":[{"id":72430,"file":"DSC7361-240kb.jpg"}],"Tri-Tone":[{"id":72429,"file":"DSC7360-240kb.jpg"}]},"72538":{"Gold":[{"id":72543,"file":"DSC7910-240kb.jpg"}],"Gold+Silver":[{"id":72544,"file":"DSC7903-240kb.jpg"}]},"72540":{"Gold":[{"id":72550,"file":"DSC7890-240kb.jpg"}],"Rose Gold + Silver":[{"id":72549,"file":"DSC7894-240kb.jpg"}]},"72568":{"Silver":[{"id":72573,"file":"DSC7712-240kb-1.jpg"}],"Gold":[{"id":72570,"file":"DSC7723-240kb-1.jpg"}]},"72606":{"Silver":[{"id":72610,"file":"DSC7879-240kb.jpg"}]},"72612":{"Gold":[{"id":72616,"file":"DSC7866-240kb.jpg"}],"Rose Gold":[{"id":72622,"file":"DSC7862-240kb.jpg"}]},"72643":{"Rose Gold":[{"id":72634,"file":"DSC7895-240kb.jpg"}]},"72650":{"Rose Gold":[{"id":73295,"file":"ChatGPT-Image-Oct-27-2026-05_37_33-PM-1-240kb.jpeg"}]},"72832":{"White":[{"id":72837,"file":"DSC7318-240kb.jpg"}],"Blue":[{"id":72838,"file":"DSC7324-240kb.jpg"}]},"72953":{"Gold":[{"id":72960,"file":"DSC7867-240kb.jpg"}],"Rose Gold":[{"id":72961,"file":"DSC7868-240kb.jpg"}],"Silver":[{"id":72959,"file":"DSC7851-240kb.jpg"}]},"72964":{"Rose Gold":[{"id":72969,"file":"DSC7842-240kb.jpg"}],"Silver":[{"id":72970,"file":"DSC7854-240kb.jpg"}]},"72972":{"Silver":[{"id":72978,"file":"DSC7958-240kb.jpg"}],"Rose Gold":[{"id":72976,"file":"DSC7954-240kb.jpg"}]},"73051":{"Rose Gold":[{"id":73060,"file":"DSC1161-240kb.jpg"}],"Silver":[{"id":73057,"file":"DSC1207-240kb.jpg"}]},"73084":{"Silver":[{"id":73087,"file":"DSC1197-240kb.jpg"}],"Rose Gold":[{"id":73085,"file":"DSC1192-240kb.jpg"}]},"73106":{"Rose Gold":[{"id":73113,"file":"DSC1188-240kb.jpg"}],"Silver":[{"id":73111,"file":"DSC1194-240kb.jpg"}]},"73107":{"Gold":[{"id":73115,"file":"DSC7713-240kb.jpg"}]},"73129":{"Gold":[{"id":73133,"file":"DSC7722-240kb.jpg"}],"Silver":[{"id":73143,"file":"DSC7721-240kb.jpg"}]},"73270":{"Pink":[{"id":73277,"file":"DSC7756-240kb.jpg"}],"White":[{"id":73280,"file":"Elegant-Diamond-Pav-Bangle-on-Marble-240kb.jpeg"}],"Blue":[{"id":73276,"file":"DSC7751-240kb.jpg"}]}}', true );
+          	$checked = $verified_gallery[$item->get_id()] ?? array();
+          	if ( $checked ) {
+          		$related_ids = array_map( 'intval', array_merge( array( $item->get_image_id('edit') ), $item->get_gallery_image_ids('edit') ) );
+          		$parent_ids = array_merge( array( (int) $item->get_id() ), array_map( 'intval', $item->get_children() ) );
+          		foreach ( $entries as &$entry ) {
+          			foreach ( $checked[$entry['label']] ?? array() as $photo ) {
+          				if ( count( array_unique( $entry['ids'] ) ) >= 2 ) break;
+          				$id = (int) $photo['id'];
+          				if ( ! wp_attachment_is_image( $id ) || basename( (string) get_attached_file( $id ) ) !== $photo['file'] ) continue;
+          				if ( ! in_array( $id, $related_ids, true ) && ! in_array( (int) get_post_field( 'post_parent', $id ), $parent_ids, true ) ) continue;
+          				$entry['ids'][] = $id;
+          			}
+          		}
+          		unset( $entry );
+          	}
+          	// /johe-colour-secondary-photos-v1
+          BLOCK
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $p=file_get_contents($argv[1]);$b=file_get_contents($argv[2]);
+          $anchor="\t\$colours = array();\n\tforeach ( \$entries as \$i => \$entry ) {";
+          if(substr_count($p,$anchor)!==1||strpos($p,'function johe_colour_gallery_data(')===false)throw new RuntimeException('Unexpected gallery implementation; no write.');
+          if(strpos($p,'// johe-colour-secondary-photos-v1:')===false)$p=str_replace($anchor,$b.$anchor,$p);
+          elseif(substr_count($p,$b)!==1)throw new RuntimeException('Existing secondary photo block changed; no write.');
+          if(file_put_contents($argv[3],$p)!==strlen($p))throw new RuntimeException('Staging write failed.');
+          PATCH
+          cat > "$work/check.php" <<'CHECK'
+          <?php
+          if(!function_exists('johe_colour_gallery_data'))throw new RuntimeException('Missing colour gallery helper.');
+          $expected=json_decode('{"70492":{"Pink":[70496],"Blue":[70498]},"70592":{"Baby Pink":[70601],"Green":[70602,70603],"Magenta":[70604]},"70633":{"Rose Gold":[70644],"Gold":[70642,70641]},"71283":{"Pink":[71285,71284],"Green":[71286]},"71293":{"Pink":[71294,71295],"White":[71297]},"71309":{"Pink":[71313,71312],"Blue":[71310]},"71335":{"Green":[72000],"Pink":[72003],"White":[72006],"Blue":[71997]},"71356":{"Pink":[71361],"White":[71800],"Blue":[71364]},"71440":{"Pink":[71449],"Turquoise":[71448,71447],"Dark Blue":[71445]},"71458":{"Sky Blue":[71476],"Pink":[71952,71953]},"71462":{"White":[71471],"Turquoise":[71469]},"71540":{"Pink":[71542],"Green":[71545,71546],"White":[71541],"Blue":[71549]},"71558":{"Blue":[71559],"Pink":[71563],"Green":[72075]},"71574":{"Green":[71566]},"71579":{"Blue":[71589,71590],"Pink":[71581],"Green":[71588],"White":[71586]},"71598":{"Navy Blue":[71601],"Pink":[71607],"Mint Green":[71603],"Sky Blue":[71605],"White":[71600]},"71634":{"Pink Blue":[71624]},"71679":{"Silver":[71670]},"71683":{"Rose Gold":[71663]},"71782":{"Gold":[71791],"Rose Gold":[71789],"Silver":[71787]},"72070":{"Gold":[72701],"Rose Gold":[72699]},"72185":{"Silver":[72188,72189],"Dual Tone":[72192]},"72257":{"Green":[73204],"Pink":[72264]},"72271":{"White":[72276],"Green":[72274,72275]},"72288":{"Pink":[72297,72298],"White":[72296]},"72351":{"Silver":[72355],"Rose Gold":[72357]},"72359":{"Lavender":[72397],"Black":[72398],"White":[72401],"Dark Blue":[72399],"Sky Blue":[72396],"Blush Pink":[72402],"Emerald Green":[72400],"Orange":[72403]},"72423":{"Gold":[72430],"Tri-Tone":[72429]},"72538":{"Gold":[72543],"Gold+Silver":[72544]},"72540":{"Gold":[72550],"Rose Gold + Silver":[72549]},"72568":{"Silver":[72573],"Gold":[72570]},"72606":{"Silver":[72610]},"72612":{"Gold":[72616],"Rose Gold":[72622]},"72643":{"Rose Gold":[72634]},"72650":{"Rose Gold":[73295]},"72832":{"White":[72837],"Blue":[72838]},"72953":{"Gold":[72960],"Rose Gold":[72961],"Silver":[72959]},"72964":{"Rose Gold":[72969],"Silver":[72970]},"72972":{"Silver":[72978],"Rose Gold":[72976]},"73051":{"Rose Gold":[73060],"Silver":[73057]},"73084":{"Silver":[73087],"Rose Gold":[73085]},"73106":{"Rose Gold":[73113],"Silver":[73111]},"73107":{"Gold":[73115]},"73129":{"Gold":[73133],"Silver":[73143]},"73270":{"Pink":[73277],"White":[73280],"Blue":[73276]}}',true);
+          foreach($expected as $id=>$labels){
+           $map=johe_colour_gallery_data(wc_get_product($id));
+           $by=[];foreach($map['colours']??[] as $c)$by[$c['label']]=array_map('intval',array_column($c['photos'],'id'));
+           foreach($labels as $label=>$ids)foreach($ids as $image)if(!in_array($image,$by[$label]??[],true))throw new RuntimeException('Verified extra not included: '.$id.' '.$label.' '.$image);
+           if(in_array($id,[73270,72359,71598,71782,72288],true))echo 'PRODUCT '. $id .' '.wp_json_encode(array_map('count',$by)).PHP_EOL;
+          }
+          $counts=['products'=>0,'colours_with_photo'=>0,'colours_without_photo'=>0,'colours_with_multiple_photos'=>0];
+          foreach(wc_get_products(['status'=>'publish','type'=>'variable','limit'=>-1,'return'=>'ids']) as $id){
+           $p=wc_get_product($id);if(!$p||'hidden'===$p->get_catalog_visibility()||get_post_field('post_password',$id))continue;
+           $map=johe_colour_gallery_data($p);if(!$map)continue;$counts['products']++;
+           foreach($map['colours'] as $c){$n=count($c['photos']);if($n){$counts['colours_with_photo']++;if($n>1)$counts['colours_with_multiple_photos']++;}else $counts['colours_without_photo']++;}
+          }
+          echo 'PHOTO_MAP_SUMMARY '.wp_json_encode($counts).PHP_EOL;
+          if($counts['colours_with_multiple_photos']<100)throw new RuntimeException('Not enough verified two-photo colours.');
+          CHECK
+          php "$work/patch.php" "$product" "$work/block.txt" "$work/product.php"
+          php -l "$work/product.php"
+          php -l "$work/check.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/verified-colour-photos.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$product" "$backup/product.php"
+          rollback=1
+          finish() {
+           status=$?
+           if test "$rollback" = 1; then cp -p "$backup/product.php" "$product"; echo "Original product helper restored."; fi
+           rm -rf "$work"
+           exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$product" "$work/product.php"
+          mv "$work/product.php" "$product"
+          php -l "$product"
+          wp eval-file "$work/check.php"
+          rollback=0
+          wp eval 'if(function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          echo "Verified secondary colour photos deployed; product data unchanged."
+          REMOTE
