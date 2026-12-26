@@ -1,0 +1,95 @@
+name: JOHE live Instagram profile header
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-instagram-profile-header.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Restore native Instagram profile name and bio above three-post carousel
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          target=wp-content/themes/johe-theme/front-page.php
+          test -f "$target" && test ! -L "$target"
+          test "$(realpath "$target")" = "$(pwd -P)/$target"
+          wp plugin is-active instagram-feed
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.ig-profile-header.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $oldCss='.johe-instagram-compact .sb_instagram_header,.johe-instagram-compact #sbi_load,.johe-instagram-compact .sbi_follow_btn{display:none!important}';
+          $newCss='.johe-instagram-compact #sbi_load,.johe-instagram-compact .sbi_follow_btn{display:none!important}'."\n".'.johe-instagram-compact .sb_instagram_header{margin:0 0 18px!important;padding:0!important}';
+          $oldShort='[instagram-feed feed="1" num="3" nummobile="3" cols="3" colsmobile="3" showheader="false" showbutton="false" showfollow="false"]';
+          $newShort='[instagram-feed feed="1" num="3" nummobile="3" cols="3" colsmobile="3" showheader="true" showbio="true" showbutton="false" showfollow="false"]';
+          foreach(array($oldCss=>$newCss,$oldShort=>$newShort) as $old=>$new){
+            if(substr_count($s,$old)===1)$s=str_replace($old,$new,$s);
+            elseif(substr_count($s,$new)!==1)throw new RuntimeException('Existing Instagram block differs; no files overwritten.');
+          }
+          foreach(array('johe-instagram-compact','johe-instagram-bottom','scroll-snap-type:x mandatory','data-ig-prev','data-ig-next','https://www.instagram.com/johe.official/','johe-founder-home-media') as $required)
+            if(strpos($s,$required)===false)throw new RuntimeException('Approved homepage section missing; no files overwritten.');
+          if(file_put_contents($argv[2],$s)!==strlen($s))throw new RuntimeException('Incomplete staged write.');
+          echo "Native profile header and bio enabled. Existing carousel, post limit and profile link preserved.".PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$target" "$work/front-page.php"
+          php -l "$work/front-page.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/ig-profile-header.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$target" "$backup/front-page.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then cp -p "$backup/front-page.php" "$target"; echo "Original homepage restored."; fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$target" "$work/front-page.php"
+          mv "$work/front-page.php" "$target"
+          php -l "$target"
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/?johe_ig_profile_check=$(date +%s)" -o "$work/home.html"; then
+            php -r '$s=file_get_contents($argv[1]);$a=strpos($s,"johe-instagram-section johe-instagram-compact");$b=$a===false?false:strpos($s,"</section>",$a);$part=$b===false?"":substr($s,$a,$b-$a);$part=preg_replace("~<(style|script)\\b[^>]*>.*?</\\1>~is","",$part);echo "Live native Instagram header: ".(preg_match("~<[^>]+class=[\"\\x27][^\"\\x27]*\\bsb_instagram_header\\b~i",$part)?"confirmed":"not confirmed").PHP_EOL;echo "Profile bio markup: ".(preg_match("~<[^>]+class=[\"\\x27][^\"\\x27]*\\bsbi_bio\\b~i",$part)||stripos(strip_tags($part),"925 Sterling Silver Jewellery For Him")!==false?"present":"not confirmed").PHP_EOL;echo "Carousel post items: ".preg_match_all("~<[^>]+class=[\"\\x27][^\"\\x27]*\\bsbi_item\\b~i",$part).PHP_EOL;echo "Instagram link under carousel: ".(strpos($part,"johe-instagram-bottom")!==false?"preserved":"not confirmed").PHP_EOL;' "$work/home.html"
+          fi
+          echo "Live Instagram native profile header restoration deployed."
+          REMOTE
