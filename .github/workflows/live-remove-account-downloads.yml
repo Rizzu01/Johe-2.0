@@ -1,0 +1,99 @@
+name: JOHE live account menu remove downloads
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-remove-account-downloads.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Remove Downloads from the WooCommerce account navigation
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          file="$theme/functions.php"
+          test -f "$file" && test ! -L "$file"
+          test "$(realpath "$file")" = "$(pwd -P)/$file"
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.account-downloads.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          wp eval 'if(!function_exists("wc_get_account_menu_items")) throw new RuntimeException("WooCommerce unavailable"); echo "ACCOUNT_MENU_BEFORE ".wp_json_encode(array_keys(wc_get_account_menu_items())).PHP_EOL;'
+          cat > "$work/patch.php" <<'PHP'
+          <?php
+          $p=file_get_contents($argv[1]);
+          $marker='// johe-account-hide-downloads-v1';
+          if(strpos($p,$marker)===false){
+           $block=<<<'BLOCK'
+
+          // johe-account-hide-downloads-v1
+          add_filter( 'woocommerce_account_menu_items', static function ( $items ) {
+              unset( $items['downloads'] );
+              return $items;
+          }, 999 );
+          BLOCK;
+           $tokens=token_get_all($p); $last=null;
+           foreach($tokens as $t){if(is_array($t)&&in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true))continue;$last=$t;}
+           if(is_array($last)&&$last[0]===T_CLOSE_TAG){$pos=strrpos($p,'?>');$p=substr($p,0,$pos).$block."\n".substr($p,$pos);}
+           elseif(is_array($last)&&$last[0]===T_INLINE_HTML){throw new RuntimeException('Unexpected theme functions structure');}
+           else{$p=rtrim($p)."\n".$block."\n";}
+          }
+          if(file_put_contents($argv[2],$p)!==strlen($p))throw new RuntimeException('Staging write failed');
+          PHP
+          php "$work/patch.php" "$file" "$work/functions.php"
+          php -l "$work/functions.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/account-downloads.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$file" "$backup/functions.php"
+          rollback=1
+          finish() {
+           status=$?
+           if test "$rollback" = 1; then cp -p "$backup/functions.php" "$file"; echo "Original theme functions restored."; fi
+           rm -rf "$work"
+           exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$file" "$work/functions.php"
+          mv "$work/functions.php" "$file"
+          php -l "$file"
+          wp eval 'if(!function_exists("wc_get_account_menu_items")) throw new RuntimeException("WooCommerce unavailable"); $items=wc_get_account_menu_items(); if(isset($items["downloads"]))throw new RuntimeException("Downloads still visible"); echo "ACCOUNT_MENU_AFTER ".wp_json_encode(array_keys($items)).PHP_EOL;'
+          rollback=0
+          wp eval 'if(function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          echo "Downloads removed from account navigation; other account endpoints and customer data unchanged."
+          REMOTE
