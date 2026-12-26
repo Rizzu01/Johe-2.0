@@ -1,0 +1,119 @@
+name: JOHE read-only extra colour photo review
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-extra-colour-photo-audit.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Inspect product-linked media for extra colour-specific images
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/review.php" <<'PHP'
+          <?php
+          if(!function_exists('johe_colour_gallery_data'))throw new RuntimeException('Live colour gallery helper unavailable');
+          if(!function_exists('imagecreatetruecolor'))throw new RuntimeException('GD image preview unavailable');
+          $rows=[];$products=0;$candidateTotal=0;
+          foreach(wc_get_products(['status'=>'publish','type'=>'variable','limit'=>-1,'return'=>'ids']) as $id){
+           $p=wc_get_product($id);
+           if(!$p||'hidden'===$p->get_catalog_visibility()||get_post_field('post_password',$id))continue;
+           $map=johe_colour_gallery_data($p);
+           if(!$map)continue;
+           $products++;
+           $ref=[];$candidateSources=[];
+           foreach($map['colours'] as $c)foreach($c['photos'] as $photo)$ref[(int)$photo['id']]=$c['label'];
+           $add=function($a,$source)use(&$candidateSources,$ref){
+             $a=(int)$a;
+             if($a&&!isset($ref[$a])&&wp_attachment_is_image($a))$candidateSources[$a][]=$source;
+           };
+           $add($p->get_image_id('edit'),'featured');
+           foreach($p->get_gallery_image_ids('edit') as $a)$add($a,'gallery');
+           foreach(get_attached_media('image',$id) as $a)$add($a->ID,'attached-product');
+           foreach($p->get_children() as $vid){
+             $v=wc_get_product($vid);
+             if(!$v||'publish'!==$v->get_status())continue;
+             $val=$v->get_variation_attributes()[$map['attribute']]??'';
+             foreach(get_attached_media('image',$vid) as $a)$add($a->ID,'attached-variation:'.$val);
+           }
+           if(!$candidateSources)continue;
+           $candidateTotal+=count($candidateSources);
+           $counts=[];
+           foreach($map['colours'] as $c)$counts[$c['label']]=array_map('intval',array_column($c['photos'],'id'));
+           $images=[];
+           foreach($ref as $a=>$label)$images[]=['id'=>$a,'label'=>'REF '.$label,'file'=>basename((string)get_attached_file($a))];
+           foreach($candidateSources as $a=>$sources)$images[]=['id'=>$a,'label'=>'EXTRA','file'=>basename((string)get_attached_file($a))];
+           echo 'MEDIA_PRODUCT '.wp_json_encode(['id'=>$id,'name'=>$p->get_name(),'slug'=>$p->get_slug(),'mapped'=>$counts,'candidates'=>array_map(function($a,$sources){return ['id'=>$a,'sources'=>array_values(array_unique($sources)),'file'=>basename((string)get_attached_file($a))];},array_keys($candidateSources),array_values($candidateSources))]).PHP_EOL;
+           foreach(array_chunk($images,7) as $chunk)$rows[]=['id'=>$id,'name'=>$p->get_name(),'images'=>$chunk];
+          }
+          echo 'AUDIT_COUNTS '.wp_json_encode(['products_reviewed'=>$products,'candidate_images'=>$candidateTotal,'rows'=>count($rows)]).PHP_EOL;
+          $w=157;$h=176;$n=7;$index=0;
+          foreach(array_chunk($rows,4) as $pageRows){
+           $index++;
+           $sheet=imagecreatetruecolor($w*$n,count($pageRows)*($h+20));
+           $white=imagecolorallocate($sheet,250,248,245);$ink=imagecolorallocate($sheet,20,18,15);$muted=imagecolorallocate($sheet,100,60,28);$red=imagecolorallocate($sheet,160,40,20);
+           imagefill($sheet,0,0,$white);
+           foreach($pageRows as $r=>$row){
+             $y=$r*($h+20);
+             imagestring($sheet,5,4,$y+3,substr($row['id'].' '.$row['name'],0,110),$ink);
+             foreach($row['images'] as $i=>$info){
+               $x=$i*$w;$a=$info['id'];$path=get_attached_file($a);
+               $im=false;
+               if($path&&is_readable($path)){
+                 $data=@file_get_contents($path);
+                 if($data!==false)$im=@imagecreatefromstring($data);
+               }
+               if($im){
+                 $iw=imagesx($im);$ih=imagesy($im);$scale=min(149/$iw,141/$ih);$dw=max(1,(int)($iw*$scale));$dh=max(1,(int)($ih*$scale));
+                 imagecopyresampled($sheet,$im,$x+(int)(($w-$dw)/2),$y+20+(int)((141-$dh)/2),0,0,$dw,$dh,$iw,$ih);imagedestroy($im);
+               }
+               imagestring($sheet,3,$x+3,$y+162,substr($a.' '.$info['label'],0,23),$info['label']==='EXTRA'?$red:$muted);
+               imagestring($sheet,2,$x+3,$y+176,substr($info['file'],0,25),$ink);
+             }
+           }
+           ob_start();imagejpeg($sheet,null,75);$jpeg=ob_get_clean();imagedestroy($sheet);
+           $encoded=base64_encode($jpeg);
+           foreach(str_split($encoded,3000) as $j=>$line)echo "SHEET $index $j ".$line.PHP_EOL;
+          }
+          echo "Read-only product media contact sheet review complete.".PHP_EOL;
+          PHP
+          php -l "$work/review.php"
+          wp eval-file "$work/review.php"
+          REMOTE
