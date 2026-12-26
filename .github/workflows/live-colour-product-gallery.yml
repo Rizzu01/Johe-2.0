@@ -1,0 +1,326 @@
+name: JOHE live colour-first product galleries
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-colour-product-gallery.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Update PDP images and thumbnails when colour is selected
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          product="$theme/inc/product.php"
+          pdp="$theme/woocommerce/single-product.php"
+          js="$theme/assets/store.js"
+          for f in "$product" "$pdp" "$js"; do
+            test -f "$f" && test ! -L "$f"
+            test "$(realpath "$f")" = "$(pwd -P)/$f"
+          done
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.colour-gallery.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/helper.php" <<'HELPER'
+          <?php
+          /**
+           * Read-only per-colour gallery built from explicitly assigned variation photos.
+           * Never use the parent fallback image as proof of a colour assignment.
+           */
+          function johe_colour_gallery_data( $item ) {
+          	if ( ! $item || ! $item->is_type( 'variable' ) ) return null;
+          	$attribute = null;
+          	$entries = array();
+          	foreach ( $item->get_attributes() as $attr ) {
+          		if ( ! $attr->get_variation() || 'colour' !== johe_group( wc_attribute_label( $attr->get_name(), $item ) ) ) continue;
+          		$attribute = wc_variation_attribute_name( $attr->get_name() );
+          		foreach ( johe_options( $attr ) as $value => $label ) {
+          			$entries[] = array( 'value' => (string) $value, 'label' => (string) $label, 'ids' => array() );
+          		}
+          		break;
+          	}
+          	if ( ! $attribute || count( $entries ) < 2 ) return null;
+          	foreach ( $item->get_children() as $id ) {
+          		$v = wc_get_product( $id );
+          		if ( ! $v || 'publish' !== $v->get_status() || '' === $v->get_price() ) continue;
+          		$attrs = $v->get_variation_attributes();
+          		$value = (string) ( $attrs[$attribute] ?? '' );
+          		$image = absint( $v->get_image_id( 'edit' ) );
+          		if ( '' === $value || ! $image || ! wp_attachment_is_image( $image ) ) continue;
+          		$matches = array();
+          		foreach ( $entries as $i => $entry ) {
+          			if ( $entry['value'] === $value ) { $matches = array( $i ); break; }
+          			if ( sanitize_title( $entry['value'] ) === sanitize_title( $value ) ) $matches[] = $i;
+          		}
+          		if ( count( $matches ) === 1 ) $entries[$matches[0]]['ids'][] = $image;
+          	}
+          	// The live audit found these exact, explicitly colour-named parent images.
+          	// Do not infer colours from generic filenames on other products.
+          	if ( 'crystal-bar-pendant' === $item->get_slug() ) {
+          		$known = array(
+          			'gold' => 'gold_necklace_1600x1600_highres-235kb.jpeg',
+          			'silver' => 'silver_necklace_1600x1600_highres-235kb.jpeg',
+          			'rose-gold' => 'rose_gold_necklace_1600x1600_highres-235kb.jpeg',
+          		);
+          		$parent_ids = array_unique( array_filter( array_merge( array( $item->get_image_id() ), $item->get_gallery_image_ids() ) ) );
+          		foreach ( $entries as &$entry ) {
+          			$filename = $known[sanitize_title( $entry['label'] )] ?? '';
+          			if ( ! $filename ) continue;
+          			foreach ( $parent_ids as $id ) {
+          				if ( wp_attachment_is_image( $id ) && strtolower( basename( (string) get_attached_file( $id ) ) ) === $filename ) $entry['ids'][] = (int) $id;
+          			}
+          		}
+          		unset( $entry );
+          	}
+          	$colours = array();
+          	foreach ( $entries as $i => $entry ) {
+          		$others = array();
+          		foreach ( $entries as $j => $other ) if ( $i !== $j ) $others = array_merge( $others, $other['ids'] );
+          		$ids = array_unique( array_diff( $entry['ids'], $others ) );
+          		$photos = array();
+          		foreach ( $ids as $id ) {
+          			$full = wp_get_attachment_image_url( $id, 'full' );
+          			$display = wp_get_attachment_image_src( $id, 'woocommerce_single' );
+          			if ( ! $full || ! $display ) continue;
+          			$photos[] = array(
+          				'id' => (int) $id,
+          				'full' => $full,
+          				'display' => $display[0],
+          				'thumb' => wp_get_attachment_image_url( $id, 'woocommerce_gallery_thumbnail' ) ?: $display[0],
+          				'srcset' => wp_get_attachment_image_srcset( $id, 'woocommerce_single' ) ?: '',
+          				'sizes' => wp_get_attachment_image_sizes( $id, 'woocommerce_single' ) ?: '',
+          				'alt' => $item->get_name() . ' – ' . $entry['label'],
+          			);
+          		}
+          		$colours[] = array( 'value' => $entry['value'], 'label' => $entry['label'], 'photos' => $photos );
+          	}
+          	return array( 'attribute' => $attribute, 'colours' => $colours );
+          }
+          HELPER
+          cat > "$work/gallery.js" <<'JS'
+          /* johe-colour-gallery-v1: colour-first PDP media, independent of size/price selection. */
+          const joheColourGalleryStates = new WeakMap();
+          function joheUpdateColourGallery(form, selected, choice) {
+            const gallery = form.closest(".johe-product-detail")?.querySelector(".gallery[data-johe-colour-gallery]");
+            if (!gallery) return false;
+            let state = joheColourGalleryStates.get(gallery);
+            if (!state) {
+              let map;
+              try { map = JSON.parse(gallery.dataset.joheColourGallery || "null"); } catch { return false; }
+              if (!map?.attribute || !Array.isArray(map.colours)) return false;
+              const main = gallery.querySelector(".gallery-main img");
+              const zoom = gallery.querySelector("[data-zoom]");
+              const thumbs = gallery.querySelector(".gallery-thumbs");
+              if (!main || !zoom || !thumbs) return false;
+              const note = document.createElement("p");
+              note.className = "preview-note johe-colour-photo-note";
+              note.setAttribute("role", "status");
+              note.hidden = true;
+              thumbs.after(note);
+              state = {
+                map, main, zoom, thumbs, note, active: null, choiceId: null,
+                original: {
+                  attrs: ["src", "srcset", "sizes", "alt"].map(name => [name, main.getAttribute(name)]),
+                  full: zoom.dataset.full || "",
+                  buttons: Array.from(thumbs.children).map(button => button.cloneNode(true))
+                }
+              };
+              joheColourGalleryStates.set(gallery, state);
+            }
+            const selectedColour = selected.find(input => input.name === state.map.attribute);
+            const restore = () => {
+              for (const [name, value] of state.original.attrs) {
+                if (value === null) state.main.removeAttribute(name);
+                else state.main.setAttribute(name, value);
+              }
+              state.zoom.dataset.full = state.original.full;
+              state.thumbs.replaceChildren(...state.original.buttons.map(button => button.cloneNode(true)));
+            };
+            const display = photo => {
+              state.main.removeAttribute("srcset");
+              state.main.removeAttribute("sizes");
+              state.main.setAttribute("src", photo.display || photo.full);
+              if (photo.srcset) state.main.setAttribute("srcset", photo.srcset);
+              if (photo.sizes) state.main.setAttribute("sizes", photo.sizes);
+              state.main.setAttribute("alt", photo.alt || "");
+              state.zoom.dataset.full = photo.full;
+              for (const button of state.thumbs.querySelectorAll("[data-gallery]")) {
+                button.classList.toggle("active", button.dataset.gallery === photo.full);
+              }
+            };
+            if (!selectedColour) {
+              if (state.active !== null) restore();
+              state.active = null;
+              state.choiceId = null;
+              state.note.hidden = true;
+              return true;
+            }
+            const value = selectedColour.value;
+            const entry = state.map.colours.find(colour => colour.value === value);
+            const photos = entry?.photos || [];
+            if (!photos.length) {
+              if (state.active !== value) restore();
+              state.active = value;
+              state.choiceId = null;
+              state.note.textContent = "Photos for this colour are not currently available. Showing the original product gallery.";
+              state.note.hidden = false;
+              return true;
+            }
+            state.note.hidden = true;
+            const preferred = photos.find(photo => photo.full === choice?.image);
+            if (state.active !== value) {
+              const buttons = photos.map((photo, index) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.dataset.gallery = photo.full;
+                button.setAttribute("aria-label", "View " + entry.label + " image " + (index + 1));
+                const thumb = document.createElement("img");
+                thumb.src = photo.thumb || photo.display || photo.full;
+                thumb.alt = "";
+                thumb.loading = "lazy";
+                button.append(thumb);
+                return button;
+              });
+              state.thumbs.replaceChildren(...buttons);
+              display(preferred || photos[0]);
+            } else if (choice?.id && state.choiceId !== choice.id && preferred) {
+              display(preferred);
+            }
+            state.active = value;
+            state.choiceId = choice?.id || null;
+            return true;
+          }
+          /* /johe-colour-gallery-v1 */
+          JS
+          cat > "$work/check.php" <<'CHECK'
+          <?php
+          if(!function_exists('johe_colour_gallery_data'))require getenv('JOHE_HELPER');
+          $check=array(73270=>'Gemline Bangle',70323=>'Clover Bloom Pendant');
+          $crystal=get_page_by_path('crystal-bar-pendant',OBJECT,'product');
+          if($crystal)$check[$crystal->ID]='Crystal Bar Pendant';
+          if(count($check)!==3)throw new RuntimeException('Missing previously audited product');
+          foreach($check as $id=>$name){
+              $map=johe_colour_gallery_data(wc_get_product($id));
+              if(!$map || count($map['colours'])<2)throw new RuntimeException('Expected colour map missing for '.$name);
+              $counts=array();
+              foreach($map['colours'] as $c){
+                  $counts[$c['label']]=count($c['photos']);
+                  if(!$counts[$c['label']])throw new RuntimeException('Previously audited colour has no valid photo: '.$name.' '.$c['label']);
+              }
+              if('Clover Bloom Pendant'===$name && min($counts)<2)throw new RuntimeException('Expected multiple Clover Bloom images');
+              echo 'Verified '.$name.': '.wp_json_encode($counts).PHP_EOL;
+          }
+          $counts=array('products'=>0,'colours_with_photo'=>0,'colours_without_photo'=>0,'colours_with_multiple_photos'=>0);
+          foreach(wc_get_products(array('status'=>'publish','type'=>'variable','limit'=>-1,'return'=>'ids')) as $id){
+            $p=wc_get_product($id);
+            if(!$p || 'hidden'===$p->get_catalog_visibility() || get_post_field('post_password',$id))continue;
+            $map=johe_colour_gallery_data($p);
+            if(!$map)continue;
+            $counts['products']++;
+            foreach($map['colours'] as $c){
+              if($c['photos']){$counts['colours_with_photo']++;if(count($c['photos'])>1)$counts['colours_with_multiple_photos']++;}
+              else $counts['colours_without_photo']++;
+            }
+          }
+          echo 'PHOTO_MAP_SUMMARY '.wp_json_encode($counts).PHP_EOL;
+          if($counts['products']<1 || $counts['colours_with_photo']<1)throw new RuntimeException('Empty colour photo map');
+          CHECK
+          php -l "$work/helper.php"
+          php -l "$work/check.php"
+          JOHE_HELPER="$work/helper.php" wp eval-file "$work/check.php"
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $dir=$argv[1];$product=file_get_contents($argv[2]);$pdp=file_get_contents($argv[3]);$js=file_get_contents($argv[4]);
+          $helper=rtrim(preg_replace('/^<\?php\s*/','',file_get_contents($dir.'/helper.php'),1));
+          $galleryJS=rtrim(file_get_contents($dir.'/gallery.js'));
+          $fn='function johe_colour_gallery_data(';
+          $needle='function johe_purchase( $item, $quick = false ) {';
+          if(strpos($product,$fn)===false){
+              if(substr_count($product,$needle)!==1)throw new RuntimeException('Live product purchase anchor changed; no files overwritten.');
+              $product=str_replace($needle,$helper."\n\n".$needle,$product);
+          }elseif(substr_count($product,$helper)!==1)throw new RuntimeException('Existing colour photo helper differs; no files overwritten.');
+          $old='<section class="gallery" aria-label="Product photographs">';
+          $new='<section class="gallery" aria-label="Product photographs" data-johe-colour-gallery="<?php echo esc_attr( wp_json_encode( johe_colour_gallery_data( $product ) ) ); ?>">';
+          if(substr_count($pdp,$old)===1)$pdp=str_replace($old,$new,$pdp);
+          elseif(substr_count($pdp,$new)!==1)throw new RuntimeException('Live gallery markup changed; no files overwritten.');
+          $anchor='function selection(form) {';
+          $call='showVariationPhoto(image, choice?.image);';
+          $replace='if (quick || !joheUpdateColourGallery(form, selected, choice)) showVariationPhoto(image, choice?.image);';
+          if(strpos($js,'/* johe-colour-gallery-v1:')===false){
+              if(substr_count($js,$anchor)!==1||substr_count($js,$call)!==1)throw new RuntimeException('Live selection JS anchor changed; no files overwritten.');
+              $js=str_replace($anchor,$galleryJS."\n\n".$anchor,$js);
+              $js=str_replace($call,$replace,$js);
+          }elseif(substr_count($js,$galleryJS)!==1||substr_count($js,$replace)!==1)throw new RuntimeException('Existing colour gallery Javascript differs; no files overwritten.');
+          foreach(array('product.php'=>$product,'single-product.php'=>$pdp,'store.js'=>$js) as $name=>$source)if(file_put_contents($dir.'/'.$name,$source)!==strlen($source))throw new RuntimeException('Incomplete staged write.');
+          echo "Staged targeted photo data, PDP gallery markup, and colour-only image handler.".PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$work" "$product" "$pdp" "$js"
+          php -l "$work/product.php"
+          php -l "$work/single-product.php"
+          if command -v node >/dev/null; then node --check "$work/store.js"; else echo "Node unavailable on hosting; Javascript syntax checked on development copy."; fi
+          backup=$(mktemp -d "$HOME/johe-theme-backups/colour-gallery.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$product" "$backup/product.php"
+          cp -p "$pdp" "$backup/single-product.php"
+          cp -p "$js" "$backup/store.js"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then cp -p "$backup/product.php" "$product"; cp -p "$backup/single-product.php" "$pdp"; cp -p "$backup/store.js" "$js"; echo "Original product files restored."; fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$product" "$work/product.php"
+          chmod --reference="$pdp" "$work/single-product.php"
+          chmod --reference="$js" "$work/store.js"
+          mv "$work/product.php" "$product"
+          mv "$work/single-product.php" "$pdp"
+          mv "$work/store.js" "$js"
+          php -l "$product"
+          php -l "$pdp"
+          JOHE_HELPER="$work/helper.php" wp eval-file "$work/check.php"
+          rollback=0
+          wp eval 'if(function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/product/gemline-bangle/?johe_colour_check=$(date +%s)" -o "$work/sample.html"; then
+            php -r '$s=file_get_contents($argv[1]);if(preg_match("~data-johe-colour-gallery=\"([^\"]*)\"~",$s,$m)){$d=json_decode(html_entity_decode($m[1],ENT_QUOTES|ENT_HTML5,"UTF-8"),true);$counts=[];foreach($d["colours"]??[] as $c)$counts[$c["label"]]=count($c["photos"]);echo "LIVE_PDP_PHOTOS ".json_encode($counts).PHP_EOL;}else echo "Live PDP markup not confirmed.".PHP_EOL;' "$work/sample.html"
+          fi
+          echo "Live colour-first PDP gallery deployed; stock, prices, cart, product and variation data unchanged."
+          REMOTE
