@@ -1,0 +1,210 @@
+name: JOHE live category-specific size filters
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-category-size-filters.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Scope size facets to rings and bracelets/kadas
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          theme=wp-content/themes/johe-theme
+          catalog="$theme/inc/catalog.php"
+          archive="$theme/woocommerce/archive-product.php"
+          for f in "$catalog" "$archive"; do
+            test -f "$f" && test ! -L "$f"
+            test "$(realpath "$f")" = "$(pwd -P)/$f"
+          done
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.category-sizes.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/helper.php" <<'HELPER'
+          <?php
+          /**
+           * Category-specific, display-only size facets. Preserve WooCommerce variation
+           * values and the existing facet keys used by the multi-select product query.
+           */
+          function johe_size_options_for_catalog( $index, $archive_term = null, $selected_categories = null ) {
+          	$labels = $index['options']['size'] ?? array();
+          	if ( ! $labels ) {
+          		return array();
+          	}
+          	if ( null === $archive_term && is_product_category() ) {
+          		$archive_term = get_queried_object();
+          	}
+          	if ( null === $selected_categories ) {
+          		$selected_categories = johe_selected( 'category' );
+          	}
+          	$tree = static function ( $term ) {
+          		$children = get_term_children( (int) $term->term_id, 'product_cat' );
+          		return array_merge( array( (int) $term->term_id ), is_wp_error( $children ) ? array() : array_map( 'intval', $children ) );
+          	};
+          	$context_ids = $archive_term instanceof WP_Term && 'product_cat' === $archive_term->taxonomy ? $tree( $archive_term ) : null;
+          	$groups = johe_categories();
+          	$result = array();
+          	foreach ( array( 'rings', 'bracelets' ) as $family ) {
+          		if ( $selected_categories && ! in_array( $family, $selected_categories, true ) ) {
+          			continue;
+          		}
+          		$family_ids = array();
+          		foreach ( $groups[$family][1] ?? array() as $slug ) {
+          			$term = get_term_by( 'slug', $slug, 'product_cat' );
+          			if ( $term instanceof WP_Term ) {
+          				$family_ids = array_merge( $family_ids, $tree( $term ) );
+          			}
+          		}
+          		$family_ids = array_unique( $family_ids );
+          		if ( null !== $context_ids ) {
+          			$family_ids = array_intersect( $family_ids, $context_ids );
+          		}
+          		if ( ! $family_ids ) {
+          			continue;
+          		}
+          		$objects = get_objects_in_term( array_values( $family_ids ), 'product_cat' );
+          		if ( is_wp_error( $objects ) ) {
+          			continue;
+          		}
+          		foreach ( array_unique( $objects ) as $id ) {
+          			foreach ( $index['rows'][$id] ?? array() as $row ) {
+          				foreach ( $row['size'] ?? array() as $key ) {
+          					if ( ! array_key_exists( $key, $labels ) ) {
+          						continue;
+          					}
+          					$label = trim( (string) $labels[$key] );
+          					$allowed = 'rings' === $family
+          						? (bool) preg_match( '/^India\b/i', $label )
+          						: in_array( $label, array( '2.4', '2.6', '2.8', '2.10', '2.14' ), true );
+          					if ( $allowed ) {
+          						$result[$key] = $labels[$key];
+          					}
+          				}
+          			}
+          		}
+          	}
+          	natcasesort( $result );
+          	return $result;
+          }
+          HELPER
+          cat > "$work/check.php" <<'CHECK'
+          <?php
+          if ( ! function_exists( 'johe_size_options_for_catalog' ) ) {
+              require getenv( 'JOHE_TEST_HELPER' );
+          }
+          $index = johe_facets();
+          $found = array( 'rings' => 0, 'bracelets' => 0 );
+          foreach ( johe_categories() as $family => $group ) {
+              foreach ( $group[1] as $slug ) {
+                  $term = get_term_by( 'slug', $slug, 'product_cat' );
+                  if ( ! $term instanceof WP_Term ) {
+                      if ( isset( $found[$family] ) ) throw new RuntimeException( 'Expected size category missing: ' . $slug );
+                  continue;
+                  }
+                  $options = johe_size_options_for_catalog( $index, $term, array() );
+                  echo $slug . ' -> ' . wp_json_encode( array_values( $options ) ) . PHP_EOL;
+                  foreach ( $options as $label ) {
+                      if ( 'rings' === $family && ! preg_match( '/^India\b/i', trim( $label ) ) ) throw new RuntimeException( 'Non-ring size in ring filter' );
+                      if ( 'bracelets' === $family && ! in_array( trim( $label ), array( '2.4', '2.6', '2.8', '2.10', '2.14' ), true ) ) throw new RuntimeException( 'Unexpected bracelet size' );
+                      if ( ! isset( $found[$family] ) ) throw new RuntimeException( 'Size found in an unrelated category' );
+                  }
+                  if ( isset( $found[$family] ) ) $found[$family] += count( $options );
+              }
+          }
+          if ( ! $found['rings'] || ! $found['bracelets'] ) throw new RuntimeException( 'No actual catalog size matches one of the requested families; aborting to avoid hiding all valid sizes.' );
+          foreach ( array( 'rings', 'bracelets', 'earrings' ) as $family ) {
+              $options = johe_size_options_for_catalog( $index, false, array( $family ) );
+              if ( 'earrings' === $family && $options ) throw new RuntimeException( 'Unrelated group contains sizes' );
+              if ( 'earrings' !== $family && ! $options ) throw new RuntimeException( 'Requested group has no options' );
+              echo 'Store category selection ' . $family . ' -> ' . wp_json_encode( array_values( $options ) ) . PHP_EOL;
+          }
+          echo "Category size options validated against actual WooCommerce facet rows." . PHP_EOL;
+          CHECK
+          php -l "$work/helper.php"
+          php -l "$work/check.php"
+          JOHE_TEST_HELPER="$work/helper.php" wp eval-file "$work/check.php"
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $catalog = file_get_contents( $argv[1] );
+          $archive = file_get_contents( $argv[2] );
+          $helper = preg_replace( '/^<\?php\s*/', '', file_get_contents( $argv[3] ), 1 );
+          $marker = 'function johe_size_options_for_catalog(';
+          $needle = 'function johe_checkboxes( $title, $name, $options ) {';
+          if ( strpos( $catalog, $marker ) === false ) {
+              if ( substr_count( $catalog, $needle ) !== 1 ) throw new RuntimeException( 'Catalog template changed; no files overwritten.' );
+              $catalog = str_replace( $needle, rtrim( $helper ) . "\n\n" . $needle, $catalog );
+          } elseif ( substr_count( $catalog, $marker ) !== 1 || strpos( $catalog, trim( $helper ) ) === false ) {
+              throw new RuntimeException( 'Existing custom category size helper differs; no files overwritten.' );
+          }
+          $old = '$options = $index[\'options\'][ $key ] ?? array();';
+          $new = '$options = \'size\' === $key ? johe_size_options_for_catalog( $index ) : ( $index[\'options\'][ $key ] ?? array() );';
+          if ( substr_count( $archive, $old ) === 1 ) {
+              $archive = str_replace( $old, $new, $archive );
+          } elseif ( substr_count( $archive, $new ) !== 1 ) {
+              throw new RuntimeException( 'Archive filter loop changed; no files overwritten.' );
+          }
+          if ( file_put_contents( $argv[4], $catalog ) !== strlen( $catalog ) || file_put_contents( $argv[5], $archive ) !== strlen( $archive ) ) throw new RuntimeException( 'Incomplete staged file write' );
+          PATCH
+          php "$work/patch.php" "$catalog" "$archive" "$work/helper.php" "$work/catalog.php" "$work/archive.php"
+          php -l "$work/catalog.php"
+          php -l "$work/archive.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/category-sizes.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$catalog" "$backup/catalog.php"
+          cp -p "$archive" "$backup/archive-product.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then cp -p "$backup/catalog.php" "$catalog"; cp -p "$backup/archive-product.php" "$archive"; echo "Original filter files restored."; fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$catalog" "$work/catalog.php"
+          chmod --reference="$archive" "$work/archive.php"
+          mv "$work/catalog.php" "$catalog"
+          mv "$work/archive.php" "$archive"
+          php -l "$catalog"
+          php -l "$archive"
+          JOHE_TEST_HELPER="$work/helper.php" wp eval-file "$work/check.php"
+          rollback=0
+          wp eval 'if (function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          echo "Live category-specific size filters deployed and validated; no products, attributes, or variations modified."
+          REMOTE
