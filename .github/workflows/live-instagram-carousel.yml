@@ -30,7 +30,9 @@ jobs:
             echo "::error::SSH endpoint is not responding to key scan. Check hosting SSH availability."
             exit 1
           fi
-          if test "$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}')" != 'SHA256:zG7gX6b3zTzgnEQ1hOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQ1hOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
             echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
             exit 1
           fi
