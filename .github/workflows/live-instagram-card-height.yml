@@ -1,0 +1,90 @@
+name: JOHE live compact Instagram card height
+on:
+  push:
+    branches: [development/woocommerce-integration]
+    paths: ['.github/workflows/live-instagram-card-height.yml']
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD }}
+    steps:
+      - name: Reduce Instagram media card height on desktop and mobile
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y sshpass
+          mkdir -p ~/.ssh
+          if test "$(printf '%s' "$SSH_HOST:$SSH_PORT" | sha256sum | awk '{print $1}')" != 'a1eda7de927a44b3b96d0f9649c062fdab6953223b2023e36ab2ccaf2a13db76'; then
+            echo "::error::GitHub SSH_HOST or SSH_PORT does not match the current Hostinger SSH details. Update the repository secrets and retry."
+            exit 1
+          fi
+          echo "SSH endpoint matches current Hostinger configuration."
+          scan_ok=0
+          for attempt in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$SSH_PORT" -t ed25519 "$SSH_HOST" > ~/.ssh/johe_known_hosts && test -s ~/.ssh/johe_known_hosts; then scan_ok=1; break; fi
+            echo "SSH key scan attempt $attempt timed out."
+            sleep 3
+          done
+          test "$scan_ok" = 1 || { echo "::error::SSH endpoint unavailable"; exit 1; }
+          actual_fingerprint=$(ssh-keygen -lf ~/.ssh/johe_known_hosts | awk '{print $2}' | sort -u)
+          if test "$actual_fingerprint" != 'SHA256:zG7gX6b3zTzgnEQlhOFhqb4com4/Sd8cNeUs2Qb2vB4'; then
+            printf 'Observed public ED25519 host fingerprint: %s\n' "$actual_fingerprint"
+            echo "::error::Hostinger SSH host fingerprint does not match the verified hPanel fingerprint. Connection refused."
+            exit 1
+          fi
+          echo "Verified SSH host fingerprint."
+          sshpass -e ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/.ssh/johe_known_hosts" -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd "$HOME/domains/johe.in/public_html"
+          test -f wp-config.php
+          test "$(wp option get home --skip-plugins --skip-themes)" = "https://johe.in"
+          test "$(wp option get stylesheet --skip-plugins --skip-themes)" = "johe-theme"
+          target=wp-content/themes/johe-theme/front-page.php
+          test -f "$target" && test ! -L "$target"
+          test "$(realpath "$target")" = "$(pwd -P)/$target"
+          mkdir -p "$HOME/johe-theme-backups"
+          work=$(mktemp -d "$HOME/johe-theme-backups/.ig-card-height.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/patch.php" <<'PATCH'
+          <?php
+          $s=file_get_contents($argv[1]);
+          $old='.johe-instagram-compact .sbi_photo{aspect-ratio:1/1;height:auto!important;background-size:cover!important;background-position:center!important;display:block!important}';
+          $new='.johe-instagram-compact .sbi_photo{aspect-ratio:4/3!important;height:auto!important;min-height:0!important;max-height:320px;overflow:hidden;background-size:cover!important;background-position:center!important;display:block!important}';
+          if(substr_count($s,$old)===1)$s=str_replace($old,$new,$s);
+          elseif(substr_count($s,$new)!==1)throw new RuntimeException('Instagram card styles changed; no files overwritten.');
+          foreach(array('showheader="true"','showbio="true"','johe-instagram-compact #sbi_images>.sbi_item:nth-child(n+4){display:none!important}','scroll-snap-type:x mandatory','johe-instagram-bottom','https://www.instagram.com/johe.official/','johe-founder-home-media') as $required)
+            if(strpos($s,$required)===false)throw new RuntimeException('Existing approved homepage feature missing; no files overwritten.');
+          if(file_put_contents($argv[2],$s)!==strlen($s))throw new RuntimeException('Incomplete staged write.');
+          echo "Instagram card aspect ratio reduced from square to 4:3; cards retain cover cropping and a 320px maximum height.".PHP_EOL;
+          PATCH
+          php "$work/patch.php" "$target" "$work/front-page.php"
+          php -l "$work/front-page.php"
+          backup=$(mktemp -d "$HOME/johe-theme-backups/ig-card-height.XXXXXX")
+          chmod 700 "$backup"
+          cp -p "$target" "$backup/front-page.php"
+          rollback=1
+          finish() {
+            status=$?
+            if test "$rollback" = 1; then cp -p "$backup/front-page.php" "$target"; echo "Original homepage restored."; fi
+            rm -rf "$work"
+            exit "$status"
+          }
+          trap finish EXIT
+          chmod --reference="$target" "$work/front-page.php"
+          mv "$work/front-page.php" "$target"
+          php -l "$target"
+          rollback=0
+          wp eval 'if(function_exists("wpo_cache_flush")) wpo_cache_flush();' || echo "Cache purge may require manual action."
+          if wp plugin is-active litespeed-cache; then wp litespeed-purge all || echo "LiteSpeed cache purge may require manual action."; fi
+          if curl -fsSL --max-time 25 "https://johe.in/?johe_instagram_height_check=$(date +%s)" -o "$work/home.html"; then
+            php -r '$s=file_get_contents($argv[1]);echo "Live compact card CSS: ".(strpos($s,".johe-instagram-compact .sbi_photo{aspect-ratio:4/3!important")!==false?"confirmed":"not confirmed").PHP_EOL;echo "Profile and carousel link: ".(strpos($s,"sbi_bio")!==false && strpos($s,"johe-instagram-bottom")!==false?"preserved":"not confirmed").PHP_EOL;' "$work/home.html"
+          fi
+          echo "Live Instagram shorter cards deployed."
+          REMOTE
